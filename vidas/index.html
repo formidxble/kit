@@ -12,9 +12,8 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{height:100%;overflow:hidden;background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif;overscroll-behavior:none}
 button{border:0;color:inherit;font:inherit;background:none;touch-action:manipulation;cursor:pointer}
-:root{--P:max(env(safe-area-inset-top),env(safe-area-inset-bottom),48px)}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;gap:6px;padding:var(--P) 6px 0;background:#000}
-#foot{height:var(--P);flex:none;display:flex;justify-content:center;align-items:flex-start;padding-top:4px}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;gap:6px;padding:0 6px max(env(safe-area-inset-bottom),6px);background:#000}
+#head{height:calc(max(env(safe-area-inset-top),20px) + 46px);flex:none;display:flex;justify-content:center;align-items:flex-end;margin-bottom:-6px}
 .row{flex:1;min-height:0;display:flex;gap:6px}
 .p{flex:1;min-width:0;position:relative;overflow:hidden;color:var(--fg);border-radius:24px}
 .p.top{transform:rotate(180deg)}
@@ -80,7 +79,7 @@ function build(){
   });
   app.appendChild(r);
  });
- const f=document.createElement('div');f.id='foot';f.appendChild(CFG);app.appendChild(f);
+ const f=document.createElement('div');f.id='head';f.appendChild(CFG);app.prepend(f);
  app.querySelectorAll('.h').forEach(bind);
  size();draw();
 }
