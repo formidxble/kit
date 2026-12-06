@@ -12,25 +12,26 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{height:100%;overflow:hidden;background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif;overscroll-behavior:none}
 button{border:0;color:inherit;font:inherit;background:none;touch-action:manipulation;cursor:pointer}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;gap:6px;padding:0 6px max(env(safe-area-inset-bottom),6px);background:#000}
-#head{height:calc(env(safe-area-inset-top) + 46px);flex:none;display:flex;justify-content:center;align-items:flex-end;margin-bottom:-6px}
-.row{flex:1;min-height:0;display:flex;gap:6px;justify-content:center}
-.row.solo .p{flex:0 0 calc(50% - 3px)}
-.p{flex:1;min-width:0;position:relative;overflow:hidden;color:var(--fg);border-radius:24px}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;padding:10px 10px max(env(safe-area-inset-bottom),10px);background:#000}
+.row{flex:1;min-height:0;display:flex;gap:10px;justify-content:center}
+.row.solo .p{flex:0 0 calc(50% - 5px)}
+.p{flex:1;min-width:0;position:relative;overflow:hidden;color:var(--fg);border-radius:46px}
 .p.top{transform:rotate(180deg)}
-.c0{background:#b3302a;--fg:#fff}
-.c1{background:#1a5ca8;--fg:#fff}
-.c2{background:#1f7a45;--fg:#fff}
-.c3{background:#e8dfc4;--fg:#2a241a}
-.n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-variant-numeric:tabular-nums;pointer-events:none;letter-spacing:-.03em}
-.d{position:absolute;left:0;right:0;top:50%;margin-top:calc(var(--s)*.45);text-align:center;font-size:calc(var(--s)*.22);font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none}
+/* --lt: tono claro al restar · --sat: tono saturado al sumar */
+.c0{background:#b3302a;--fg:#fff;--lt:#d2665f;--sat:#dc1f14}
+.c1{background:#1a5ca8;--fg:#fff;--lt:#5288c8;--sat:#0062e0}
+.c2{background:#1f7a45;--fg:#fff;--lt:#55a075;--sat:#00a347}
+.c3{background:#e8dfc4;--fg:#2a241a;--lt:#f8f4e9;--sat:#f2d27a}
+.n{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;font-weight:800;font-variant-numeric:tabular-nums;pointer-events:none;letter-spacing:-.03em}
+.d{position:absolute;z-index:2;left:0;right:0;top:50%;margin-top:calc(var(--s)*.45);text-align:center;font-size:calc(var(--s)*.22);font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none}
 .d.on{opacity:.75}
 .h{position:absolute;left:0;right:0;height:50%;display:flex;justify-content:center;font-size:calc(var(--s)*.38);line-height:1;font-weight:300;opacity:.55}
 .h.p1{top:0;align-items:flex-start;padding-top:5%}
 .h.m{bottom:0;align-items:flex-end;padding-bottom:5%}
-.h.act{background:rgba(255,255,255,.18)}
-.c3 .h.act{background:rgba(0,0,0,.1)}
-#cfg{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.h{transition:background-color .15s}
+.h.m.act{background:var(--lt)}
+.h.p1.act{background:var(--sat)}
+#cfg{position:fixed;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);border-radius:50%;background:#000;display:flex;align-items:center;justify-content:center;z-index:5}
 #cfg svg{width:24px;height:24px;fill:#888;transition:fill .3s}
 #cfg.on svg{fill:#f2c94c}
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;padding:20px}
@@ -80,11 +81,16 @@ function build(){
   });
   app.appendChild(r);
  });
- const f=document.createElement('div');f.id='head';f.appendChild(CFG);app.prepend(f);
+ 
  app.querySelectorAll('.h').forEach(bind);
  size();draw();
 }
-function size(){
+function placeCfg(){
+ const rows=document.querySelectorAll('.row');
+ if(S.n===3){const r=document.querySelector('.row.solo .p').getBoundingClientRect();CFG.style.left=(r.left/2)+'px';CFG.style.top=(r.top+r.height/2)+'px'}
+ else{const a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect();CFG.style.left=(innerWidth/2)+'px';CFG.style.top=((a.bottom+b.top)/2)+'px'}
+}
+function size(){placeCfg();
  document.querySelectorAll('.p').forEach(p=>{
   const s=Math.min(p.clientWidth*.5,p.clientHeight*.42);
   p.style.setProperty('--s',s+'px');p.querySelector('.n').style.fontSize=s+'px';
