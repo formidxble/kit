@@ -14,7 +14,8 @@ html,body{height:100%;overflow:hidden;background:#000;color:#fff;font-family:-ap
 button{border:0;color:inherit;font:inherit;background:none;touch-action:manipulation;cursor:pointer}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;gap:6px;padding:0 6px max(env(safe-area-inset-bottom),6px);background:#000}
 #head{height:calc(env(safe-area-inset-top) + 46px);flex:none;display:flex;justify-content:center;align-items:flex-end;margin-bottom:-6px}
-.row{flex:1;min-height:0;display:flex;gap:6px}
+.row{flex:1;min-height:0;display:flex;gap:6px;justify-content:center}
+.row.solo .p{flex:0 0 calc(50% - 3px)}
 .p{flex:1;min-width:0;position:relative;overflow:hidden;color:var(--fg);border-radius:24px}
 .p.top{transform:rotate(180deg)}
 .c0{background:#b3302a;--fg:#fff}
@@ -71,7 +72,7 @@ const deltas=[0,0,0,0],dt=[];
 function build(){
  const app=$('app');app.innerHTML='';
  LAY[S.n].forEach((row,ri)=>{
-  const r=document.createElement('div');r.className='row';
+  const r=document.createElement('div');r.className='row'+(S.n===3&&row.length===1?' solo':'');
   row.forEach(i=>{
    const p=document.createElement('div');p.className='p c'+i+(ri===0?' top':'');
    p.innerHTML=`<div class="n" id="n${i}"></div><div class="d" id="d${i}"></div><button class="h p1" data-i="${i}" data-v="1" aria-label="Ganar vida">+</button><button class="h m" data-i="${i}" data-v="-1" aria-label="Quitar vida">−</button>`;
