@@ -31,16 +31,26 @@ button{border:0;color:inherit;font:inherit;background:none;touch-action:manipula
 .h{transition:background-color .15s}
 .h.m.act{background:var(--lt)}
 .h.p1.act{background:var(--sat)}
-.cd{position:absolute;z-index:3;top:50%;transform:translateY(-50%);width:42px;display:flex;flex-direction:column;align-items:center;border-radius:21px;overflow:hidden;color:var(--fg);box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.cd{position:absolute;z-index:3;top:50%;transform:translateY(-50%);width:42px;display:flex;flex-direction:column;align-items:center;border-radius:21px;color:var(--fg);box-shadow:0 0 0 2px rgba(0,0,0,.25)}
 .cd.r{right:5%}.cd.l{left:5%}
 .cd button,.ed button{width:100%;height:36px;font-size:20px;line-height:1}
 .cd button:active,.ed button:active{background:rgba(255,255,255,.3)}
+.cd button,.ed button,.chip{position:relative}
+/* zona táctil invisible más grande que el botón */
+.cd button::after,.ed button::after,.chip::after{content:'';position:absolute}
+.cd button:first-child::after{inset:-18px -16px 0}
+.cd button:last-child::after{inset:0 -16px -18px}
+.ed button:first-child::after{inset:-22px -22px 0}
+.ed button:last-child::after{inset:0 -22px -22px}
+.chip::after{inset:-8px -4px}
+.cd button:first-child{border-radius:21px 21px 0 0}.cd button:last-child{border-radius:0 0 21px 21px}
+.ed button:first-child{border-radius:32px 32px 0 0}.ed button:last-child{border-radius:0 0 32px 32px}
 .cd b{font-size:19px;font-variant-numeric:tabular-nums;line-height:1.2}
 .cmd2 .n{padding-right:14%}
 .chips{position:absolute;z-index:3;top:17%;left:0;right:0;display:flex;justify-content:center;gap:8px}
 .chip{width:34px;height:34px;border-radius:50%;color:var(--fg);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
 .chip.sel{box-shadow:0 0 0 3px #fff}
-.ed{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;display:flex;flex-direction:column;align-items:center;border-radius:32px;overflow:hidden;color:var(--fg);box-shadow:0 0 0 3px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.4)}
+.ed{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;display:flex;flex-direction:column;align-items:center;border-radius:32px;color:var(--fg);box-shadow:0 0 0 3px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.4)}
 .ed button{height:52px;font-size:28px}
 .ed b{font-size:30px;font-variant-numeric:tabular-nums}
 .dead{background:#000!important;color:#ff5a4f!important}
