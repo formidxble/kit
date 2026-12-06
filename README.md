@@ -1,4 +1,4 @@
-# apps
+# kit
 
 Mini apps en HTML para usar desde el celular, publicadas con GitHub Pages.
 
