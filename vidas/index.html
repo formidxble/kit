@@ -31,6 +31,14 @@ button{border:0;color:inherit;font:inherit;background:none;touch-action:manipula
 .h{transition:background-color .15s}
 .h.m.act{background:var(--lt)}
 .h.p1.act{background:var(--sat)}
+.cd{position:absolute;z-index:3;right:6%;top:50%;transform:translateY(-50%);width:40px;display:flex;flex-direction:column;align-items:center;border-radius:20px;background:rgba(0,0,0,.28);overflow:hidden}
+.c3 .cd{background:rgba(0,0,0,.12)}
+.cd button{width:100%;height:34px;font-size:20px;line-height:1;opacity:.8}
+.cd button:active{background:rgba(255,255,255,.25)}
+.cd b{font-size:19px;font-variant-numeric:tabular-nums;line-height:1.1}
+.cd i{font-style:normal;font-size:10px;opacity:.7;margin-top:2px}
+.cd.dead{background:#000;color:#ff5a4f}
+.cmd .n{padding-right:12%}
 #cfg{position:fixed;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);border-radius:50%;background:#000;display:flex;align-items:center;justify-content:center;z-index:5}
 #cfg svg{width:24px;height:24px;fill:#888;transition:fill .3s}
 #cfg.on svg{fill:#f2c94c}
@@ -43,6 +51,9 @@ button{border:0;color:inherit;font:inherit;background:none;touch-action:manipula
 #dlg .go{background:#f2c94c;color:#111;border-radius:14px;padding:14px 28px;font-size:18px;font-weight:700;margin-top:10px}
 #dlg .x{color:#aaa;font-size:16px;padding:8px}
 #ws{font-size:13px;color:#888}
+#dlg .tg{display:flex;align-items:center;gap:12px;background:#2a2a2e;border-radius:14px;padding:12px 16px;font-size:17px;font-weight:600}
+#dlg .tg input{width:22px;height:22px;padding:0;accent-color:#f2c94c}
+#dlg .tg small{display:block;font-size:12px;font-weight:400;color:#999}
 video{position:fixed;width:1px;height:1px;opacity:.01;left:0;top:0;pointer-events:none}
 </style></head><body>
 <div id="app"></div>
@@ -54,6 +65,7 @@ video{position:fixed;width:1px;height:1px;opacity:.01;left:0;top:0;pointer-event
  <h2>Vidas iniciales</h2>
  <div class="r" id="sv"><button data-s="20">20</button><button data-s="30">30</button><button data-s="40">40</button></div>
  <input id="in" type="number" inputmode="numeric" min="1" max="999" aria-label="Vidas iniciales">
+ <label class="tg"><input type="checkbox" id="cm"><span>Modo Commander<small>Daño de comandante por jugador (hasta 21)</small></span></label>
  <button class="go" id="ok">Nueva partida</button>
  <button class="x" id="cancel">Cancelar</button>
  <p id="ws"></p>
@@ -62,8 +74,8 @@ video{position:fixed;width:1px;height:1px;opacity:.01;left:0;top:0;pointer-event
 <script>
 const $=id=>document.getElementById(id);
 const CFG=$('cfg');
-let S={n:4,start:40,life:[40,40,40,40]};
-try{const s=JSON.parse(localStorage.getItem('mtg2'));if(s&&s.life&&s.life.length===4)S=s}catch(e){}
+let S={n:4,start:40,life:[40,40,40,40],cmd:false,cd:[0,0,0,0]};
+try{const s=JSON.parse(localStorage.getItem('mtg2'));if(s&&s.life&&s.life.length===4)S=Object.assign(S,s)}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js').catch(()=>{});
 const save=()=>{try{localStorage.setItem('mtg2',JSON.stringify(S))}catch(e){}};
 // diseño por cantidad de jugadores: filas [arriba (giradas)], [abajo]
@@ -75,14 +87,15 @@ function build(){
  LAY[S.n].forEach((row,ri)=>{
   const r=document.createElement('div');r.className='row'+(S.n===3&&row.length===1?' solo':'');
   row.forEach(i=>{
-   const p=document.createElement('div');p.className='p c'+i+(ri===0?' top':'');
-   p.innerHTML=`<div class="n" id="n${i}"></div><div class="d" id="d${i}"></div><button class="h p1" data-i="${i}" data-v="1" aria-label="Ganar vida">+</button><button class="h m" data-i="${i}" data-v="-1" aria-label="Quitar vida">−</button>`;
+   const p=document.createElement('div');p.className='p c'+i+(ri===0?' top':'')+(S.cmd?' cmd':'');
+   p.innerHTML=`<div class="n" id="n${i}"></div><div class="d" id="d${i}"></div><button class="h p1" data-i="${i}" data-v="1" aria-label="Ganar vida">+</button><button class="h m" data-i="${i}" data-v="-1" aria-label="Quitar vida">−</button>`+(S.cmd?`<div class="cd" id="cd${i}"><button data-c="${i}" data-v="1" aria-label="Sumar daño de comandante">+</button><b id="cv${i}"></b><i>CMD</i><button data-c="${i}" data-v="-1" aria-label="Restar daño de comandante">−</button></div>`:'');
    r.appendChild(p);
   });
   app.appendChild(r);
  });
  
  app.querySelectorAll('.h').forEach(bind);
+ app.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();awake();cmdChange(+b.dataset.c,+b.dataset.v)}));
  size();draw();
 }
 function placeCfg(){
@@ -92,11 +105,13 @@ function placeCfg(){
 }
 function size(){placeCfg();
  document.querySelectorAll('.p').forEach(p=>{
-  const s=Math.min(p.clientWidth*.5,p.clientHeight*.42);
+  const s=Math.min(p.clientWidth*(S.cmd?.4:.5),p.clientHeight*.42);
   p.style.setProperty('--s',s+'px');p.querySelector('.n').style.fontSize=s+'px';
  });
 }
-function draw(){for(let i=0;i<S.n;i++){const e=$('n'+i);if(e)e.textContent=S.life[i]}save()}
+function draw(){for(let i=0;i<S.n;i++){const e=$('n'+i);if(e)e.textContent=S.life[i];const c=$('cv'+i);if(c){c.textContent=S.cd[i];$('cd'+i).classList.toggle('dead',S.cd[i]>=21)}}save()}
+// el daño de comandante también resta (o devuelve) vida
+function cmdChange(i,v){const n=Math.max(0,Math.min(21,S.cd[i]+v));if(n===S.cd[i])return;S.cd[i]=n;change(i,-v)}
 function change(i,v){
  S.life[i]+=v;deltas[i]+=v;draw();
  const d=$('d'+i);d.textContent=(deltas[i]>0?'+':'')+deltas[i];d.classList.toggle('on',deltas[i]!==0);
@@ -128,12 +143,13 @@ function mark(){
  document.querySelectorAll('#np button').forEach(b=>b.classList.toggle('sel',+b.dataset.n===selN));
  const v=+$('in').value;document.querySelectorAll('#sv button').forEach(b=>b.classList.toggle('sel',+b.dataset.s===v));
 }
-CFG.onclick=()=>{selN=S.n;$('in').value=S.start;mark();status();$('dlg').style.display='flex'};
+CFG.onclick=()=>{selN=S.n;$('in').value=S.start;$('cm').checked=S.cmd;mark();status();$('dlg').style.display='flex'};
+$('cm').onchange=()=>{if($('cm').checked){$('in').value=40;mark()}};
 document.querySelectorAll('#np button').forEach(b=>b.onclick=()=>{selN=+b.dataset.n;mark()});
 document.querySelectorAll('#sv button').forEach(b=>b.onclick=()=>{$('in').value=b.dataset.s;mark()});
 $('in').oninput=mark;
 $('cancel').onclick=()=>$('dlg').style.display='none';
-$('ok').onclick=()=>{const s=parseInt($('in').value);if(!(s>0))return;S={n:selN,start:s,life:[s,s,s,s]};deltas.fill(0);$('dlg').style.display='none';build()};
+$('ok').onclick=()=>{const s=parseInt($('in').value);if(!(s>0))return;S={n:selN,start:s,life:[s,s,s,s],cmd:$('cm').checked,cd:[0,0,0,0]};deltas.fill(0);$('dlg').style.display='none';build()};
 addEventListener('resize',size);
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 build();awake();
