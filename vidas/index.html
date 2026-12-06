@@ -31,14 +31,19 @@ button{border:0;color:inherit;font:inherit;background:none;touch-action:manipula
 .h{transition:background-color .15s}
 .h.m.act{background:var(--lt)}
 .h.p1.act{background:var(--sat)}
-.cd{position:absolute;z-index:3;right:6%;top:50%;transform:translateY(-50%);width:40px;display:flex;flex-direction:column;align-items:center;border-radius:20px;background:rgba(0,0,0,.28);overflow:hidden}
-.c3 .cd{background:rgba(0,0,0,.12)}
-.cd button{width:100%;height:34px;font-size:20px;line-height:1;opacity:.8}
-.cd button:active{background:rgba(255,255,255,.25)}
-.cd b{font-size:19px;font-variant-numeric:tabular-nums;line-height:1.1}
-.cd i{font-style:normal;font-size:10px;opacity:.7;margin-top:2px}
-.cd.dead{background:#000;color:#ff5a4f}
-.cmd .n{padding-right:12%}
+.cd{position:absolute;z-index:3;top:50%;transform:translateY(-50%);width:42px;display:flex;flex-direction:column;align-items:center;border-radius:21px;overflow:hidden;color:var(--fg);box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.cd.r{right:5%}.cd.l{left:5%}
+.cd button,.ed button{width:100%;height:36px;font-size:20px;line-height:1}
+.cd button:active,.ed button:active{background:rgba(255,255,255,.3)}
+.cd b{font-size:19px;font-variant-numeric:tabular-nums;line-height:1.2}
+.cmd2 .n{padding-right:14%}
+.chips{position:absolute;z-index:3;top:17%;left:0;right:0;display:flex;justify-content:center;gap:8px}
+.chip{width:34px;height:34px;border-radius:50%;color:var(--fg);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.chip.sel{box-shadow:0 0 0 3px #fff}
+.ed{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;display:flex;flex-direction:column;align-items:center;border-radius:32px;overflow:hidden;color:var(--fg);box-shadow:0 0 0 3px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.4)}
+.ed button{height:52px;font-size:28px}
+.ed b{font-size:30px;font-variant-numeric:tabular-nums}
+.dead{background:#000!important;color:#ff5a4f!important}
 #cfg{position:fixed;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);border-radius:50%;background:#000;display:flex;align-items:center;justify-content:center;z-index:5}
 #cfg svg{width:24px;height:24px;fill:#888;transition:fill .3s}
 #cfg.on svg{fill:#f2c94c}
@@ -65,7 +70,7 @@ video{position:fixed;width:1px;height:1px;opacity:.01;left:0;top:0;pointer-event
  <h2>Vidas iniciales</h2>
  <div class="r" id="sv"><button data-s="20">20</button><button data-s="30">30</button><button data-s="40">40</button></div>
  <input id="in" type="number" inputmode="numeric" min="1" max="999" aria-label="Vidas iniciales">
- <label class="tg"><input type="checkbox" id="cm"><span>Modo Commander<small>Daño de comandante por jugador (hasta 21)</small></span></label>
+ <label class="tg"><input type="checkbox" id="cm"><span>Modo Commander<small>Daño de cada comandante rival (hasta 21)</small></span></label>
  <button class="go" id="ok">Nueva partida</button>
  <button class="x" id="cancel">Cancelar</button>
  <p id="ws"></p>
@@ -74,8 +79,9 @@ video{position:fixed;width:1px;height:1px;opacity:.01;left:0;top:0;pointer-event
 <script>
 const $=id=>document.getElementById(id);
 const CFG=$('cfg');
-let S={n:4,start:40,life:[40,40,40,40],cmd:false,cd:[0,0,0,0]};
-try{const s=JSON.parse(localStorage.getItem('mtg2'));if(s&&s.life&&s.life.length===4)S=Object.assign(S,s)}catch(e){}
+const Z=()=>[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+let S={n:4,start:40,life:[40,40,40,40],cmd:false,cd:Z()};
+try{const s=JSON.parse(localStorage.getItem('mtg2'));if(s&&s.life&&s.life.length===4){S=Object.assign(S,s);if(!Array.isArray(S.cd[0]))S.cd=Z()}}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js').catch(()=>{});
 const save=()=>{try{localStorage.setItem('mtg2',JSON.stringify(S))}catch(e){}};
 // diseño por cantidad de jugadores: filas [arriba (giradas)], [abajo]
@@ -87,15 +93,14 @@ function build(){
  LAY[S.n].forEach((row,ri)=>{
   const r=document.createElement('div');r.className='row'+(S.n===3&&row.length===1?' solo':'');
   row.forEach(i=>{
-   const p=document.createElement('div');p.className='p c'+i+(ri===0?' top':'')+(S.cmd?' cmd':'');
-   p.innerHTML=`<div class="n" id="n${i}"></div><div class="d" id="d${i}"></div><button class="h p1" data-i="${i}" data-v="1" aria-label="Ganar vida">+</button><button class="h m" data-i="${i}" data-v="-1" aria-label="Quitar vida">−</button>`+(S.cmd?`<div class="cd" id="cd${i}"><button data-c="${i}" data-v="1" aria-label="Sumar daño de comandante">+</button><b id="cv${i}"></b><i>CMD</i><button data-c="${i}" data-v="-1" aria-label="Restar daño de comandante">−</button></div>`:'');
+   const p=document.createElement('div');p.className='p c'+i+(ri===0?' top':'')+(S.cmd?' cmd cmd'+S.n:'');
+   p.innerHTML=`<div class="n" id="n${i}"></div><div class="d" id="d${i}"></div><button class="h p1" data-i="${i}" data-v="1" aria-label="Ganar vida">+</button><button class="h m" data-i="${i}" data-v="-1" aria-label="Quitar vida">−</button>`+(S.cmd?cmdHTML(i):'');
    r.appendChild(p);
   });
   app.appendChild(r);
  });
  
  app.querySelectorAll('.h').forEach(bind);
- app.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();awake();cmdChange(+b.dataset.c,+b.dataset.v)}));
  size();draw();
 }
 function placeCfg(){
@@ -105,13 +110,39 @@ function placeCfg(){
 }
 function size(){placeCfg();
  document.querySelectorAll('.p').forEach(p=>{
-  const s=Math.min(p.clientWidth*(S.cmd?.4:.5),p.clientHeight*.42);
+  const w=S.cmd?({2:.4,3:.32,4:.5})[S.n]:.5;const s=Math.min(p.clientWidth*w,p.clientHeight*(S.cmd&&S.n===4?.36:.42));
   p.style.setProperty('--s',s+'px');p.querySelector('.n').style.fontSize=s+'px';
  });
 }
-function draw(){for(let i=0;i<S.n;i++){const e=$('n'+i);if(e)e.textContent=S.life[i];const c=$('cv'+i);if(c){c.textContent=S.cd[i];$('cd'+i).classList.toggle('dead',S.cd[i]>=21)}}save()}
+const opp=i=>[0,1,2,3].filter(j=>j<S.n&&j!==i);
+function pill(i,j,cls,id){return `<div class="${cls} c${j}" id="${id}"><button data-c="${i}" data-o="${j}" data-v="1" aria-label="Sumar daño de comandante">+</button><b data-cv="${i}-${j}"></b><button data-c="${i}" data-o="${j}" data-v="-1" aria-label="Restar daño de comandante">−</button></div>`}
+function cmdHTML(i){
+ const o=opp(i);
+ if(S.n<4)return o.map((j,k)=>pill(i,j,'cd '+(k?'l':'r'),'cd'+i+'-'+j)).join('');
+ return '<div class="chips">'+o.map(j=>`<button class="chip c${j}" data-chip="${i}-${j}" data-cv="${i}-${j}" aria-label="Daño de comandante"></button>`).join('')+'</div>';
+}
+function draw(){
+ for(let i=0;i<S.n;i++){const e=$('n'+i);if(e)e.textContent=S.life[i]}
+ document.querySelectorAll('[data-cv]').forEach(e=>{const[i,j]=e.dataset.cv.split('-').map(Number);const v=S.cd[i][j];e.textContent=v;(e.closest('.cd,.ed')||e).classList.toggle('dead',v>=21)});
+ save();
+}
 // el daño de comandante también resta (o devuelve) vida
-function cmdChange(i,v){const n=Math.max(0,Math.min(21,S.cd[i]+v));if(n===S.cd[i])return;S.cd[i]=n;change(i,-v)}
+function cmdChange(i,j,v){const n=Math.max(0,Math.min(21,S.cd[i][j]+v));if(n===S.cd[i][j])return;S.cd[i][j]=n;change(i,-v);edTimer()}
+// 4 jugadores: tocar una ficha abre su contador
+let edT;
+function closeEd(){clearTimeout(edT);document.querySelectorAll('.ed').forEach(e=>e.remove());document.querySelectorAll('.chip.sel').forEach(c=>c.classList.remove('sel'))}
+function edTimer(){clearTimeout(edT);if(document.querySelector('.ed'))edT=setTimeout(closeEd,4000)}
+function openEd(i,j){
+ const same=document.querySelector(`.chip.sel[data-chip="${i}-${j}"]`);closeEd();if(same)return;
+ const p=$('n'+i).parentElement;p.insertAdjacentHTML('beforeend',pill(i,j,'ed','ed'));
+ p.querySelector(`[data-chip="${i}-${j}"]`).classList.add('sel');draw();edTimer();
+}
+$('app').addEventListener('pointerdown',e=>{
+ const b=e.target.closest('[data-c]'),c=e.target.closest('[data-chip]');
+ if(b){e.preventDefault();awake();cmdChange(+b.dataset.c,+b.dataset.o,+b.dataset.v)}
+ else if(c){e.preventDefault();awake();const[i,j]=c.dataset.chip.split('-').map(Number);openEd(i,j)}
+ else if(document.querySelector('.ed')){e.preventDefault();e.stopPropagation();closeEd()}
+},true);
 function change(i,v){
  S.life[i]+=v;deltas[i]+=v;draw();
  const d=$('d'+i);d.textContent=(deltas[i]>0?'+':'')+deltas[i];d.classList.toggle('on',deltas[i]!==0);
@@ -149,7 +180,7 @@ document.querySelectorAll('#np button').forEach(b=>b.onclick=()=>{selN=+b.datase
 document.querySelectorAll('#sv button').forEach(b=>b.onclick=()=>{$('in').value=b.dataset.s;mark()});
 $('in').oninput=mark;
 $('cancel').onclick=()=>$('dlg').style.display='none';
-$('ok').onclick=()=>{const s=parseInt($('in').value);if(!(s>0))return;S={n:selN,start:s,life:[s,s,s,s],cmd:$('cm').checked,cd:[0,0,0,0]};deltas.fill(0);$('dlg').style.display='none';build()};
+$('ok').onclick=()=>{const s=parseInt($('in').value);if(!(s>0))return;S={n:selN,start:s,life:[s,s,s,s],cmd:$('cm').checked,cd:Z()};deltas.fill(0);$('dlg').style.display='none';build()};
 addEventListener('resize',size);
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 build();awake();
