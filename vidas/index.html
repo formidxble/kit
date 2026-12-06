@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Vidas">
 <meta name="theme-color" content="#000">
 <link rel="apple-touch-icon" href="icon.png">
@@ -13,7 +13,7 @@
 html,body{height:100%;overflow:hidden;background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif;overscroll-behavior:none}
 button{border:0;color:inherit;font:inherit;background:none;touch-action:manipulation;cursor:pointer}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;gap:6px;padding:0 6px max(env(safe-area-inset-bottom),6px);background:#000}
-#head{height:calc(max(env(safe-area-inset-top),20px) + 46px);flex:none;display:flex;justify-content:center;align-items:flex-end;margin-bottom:-6px}
+#head{height:calc(env(safe-area-inset-top) + 46px);flex:none;display:flex;justify-content:center;align-items:flex-end;margin-bottom:-6px}
 .row{flex:1;min-height:0;display:flex;gap:6px}
 .p{flex:1;min-width:0;position:relative;overflow:hidden;color:var(--fg);border-radius:24px}
 .p.top{transform:rotate(180deg)}
