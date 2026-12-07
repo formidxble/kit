@@ -18,7 +18,7 @@ muebles/        Diseño de muebles con tableros y hojas de corte
   index.html    La app completa en un solo archivo (HTML + CSS + JS)
   icon.png      Ícono de mueble isométrico, 180×180
   README.md     Uso y cómo activar Google Drive
-calendario/     Widget de calendario semanal para Scriptable (no es una web app)
+widget/         Widget de calendario semanal para Scriptable (no es una web app)
   index.html    Página de instalación: vista previa, botón "Copiar código", parámetros
   CalendarioSemanal.js  Copia publicada del script
   icon.png      Ícono de columnas de calendario, 180×180
@@ -37,10 +37,10 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
   - En cada cambio publicado, sube la versión de `CACHE` (`kit-v9` → `kit-v10`).
 - **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su tarjeta en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
 
-## `calendario/` — widget de Scriptable
+## `widget/` — widget de Scriptable
 
-- El script se desarrolla en el repo privado `formidxble/calendar-widget` (`CalendarioSemanal.js`, con su README). `calendario/CalendarioSemanal.js` es una copia: al cambiar el script, cópialo aquí y sube la versión de `CACHE`.
-- La copia publicada es pública en `https://formidxble.github.io/kit/calendario/CalendarioSemanal.js`; el instalador de la página la descarga desde ahí.
+- El script se desarrolla en el repo privado `formidxble/calendar-widget` (`CalendarioSemanal.js`, con su README). `widget/CalendarioSemanal.js` es una copia: al cambiar el script, cópialo aquí y sube la versión de `CACHE`.
+- La copia publicada es pública en `https://formidxble.github.io/kit/widget/CalendarioSemanal.js`; el instalador de la página la descarga desde ahí.
 - `index.html` carga el script con `fetch` al abrir la página, para que "Copiar código" copie dentro del toque (Safari no deja copiar después de una espera).
 - La vista previa del widget es HTML y CSS a mano; si cambia el diseño del widget, actualízala.
 

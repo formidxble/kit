@@ -110,7 +110,7 @@ details summary{color:var(--acc);cursor:pointer;margin-top:24px}
 
 <h2>Actualizar</h2>
 <p>Crea en Scriptable otro script con este código. Cada vez que lo ejecutes, descarga la última versión de <b>CalendarioSemanal</b>.</p>
-<pre id="inst">const url = "https://formidxble.github.io/kit/calendario/CalendarioSemanal.js";
+<pre id="inst">const url = "https://formidxble.github.io/kit/widget/CalendarioSemanal.js";
 const codigo = await new Request(url).loadString();
 if (!codigo.includes("CalendarioSemanal")) throw new Error("No se pudo descargar");
 const fm = FileManager.iCloud();
