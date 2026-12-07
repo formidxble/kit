@@ -1,0 +1,2574 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Muebles">
+<meta name="theme-color" content="#000">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--bg:#000;--s1:#141416;--s2:#1c1c1f;--s3:#2a2a2e;--s4:#3a3a3f;--tx:#fff;--mu:#9a9aa0;--ac:#0a84ff;--dn:#ff453a;--r:12px;
+  --top:env(safe-area-inset-top);--bot:env(safe-area-inset-bottom)}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:15px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;overflow:hidden}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.35;cursor:default}
+input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.muted{color:var(--mu)}
+.small{font-size:13px}
+
+/* ---------- encabezado ---------- */
+#top{padding-top:var(--top);background:#0b0b0c;border-bottom:1px solid #1f1f22;flex:none;z-index:5}
+.bar{display:flex;align-items:center;gap:6px;height:52px;padding:0 8px}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:38px;height:38px;border-radius:10px;color:#d8d8dc;text-decoration:none;padding:0 8px}
+.ib:hover{background:var(--s2)}
+.ib:active{background:var(--s3)}
+.ib.on{color:var(--ac);background:rgba(10,132,255,.14)}
+#pname{background:none;border:0;border-radius:8px;padding:6px 8px;font-size:17px;font-weight:650;min-width:0;width:16ch;max-width:30vw;text-overflow:ellipsis}
+#pname:hover{background:var(--s2)}
+#pname:focus{outline:none;background:var(--s2)}
+.sync{display:inline-flex;color:var(--mu)}
+.sync.ok{color:#30d158}.sync.pending{color:#ffd60a}.sync.err{color:var(--dn)}.sync.busy{color:var(--ac);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.3}}
+#tabs{display:flex;background:var(--s2);border-radius:10px;padding:3px;margin:0 auto}
+#tabs button{padding:6px 14px;border-radius:8px;font-size:14px;font-weight:550;color:#c8c8cc}
+#tabs button.on{background:var(--s4);color:#fff}
+.tools{display:flex;gap:2px}
+
+main{flex:1;min-height:0;position:relative}
+.tab{position:absolute;inset:0;overflow:auto}
+
+/* ---------- diseño ---------- */
+#tab-design{display:grid;grid-template-columns:1fr 340px;overflow:hidden}
+#stage{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 40%,#1d1d21,#0e0e10 70%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#chips{position:absolute;z-index:2;left:10px;right:10px;top:10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{pointer-events:auto;display:flex;align-items:center;gap:7px;flex:none;height:34px;padding:0 12px 0 6px;border-radius:17px;background:rgba(36,36,40,.9);backdrop-filter:blur(8px);font-size:14px;color:#ddd;border:1px solid #333}
+.chip b{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:11px;background:var(--s4);font-size:12px}
+.chip em{font-style:normal;color:var(--mu);font-size:12px}
+.chip.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.chip.on b{background:rgba(255,255,255,.25)}
+.chip.add{padding:0 12px;color:var(--ac)}
+#viewbar{position:absolute;z-index:2;left:50%;bottom:calc(12px + var(--bot));transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;background:rgba(30,30,34,.92);backdrop-filter:blur(10px);border:1px solid #333;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap}
+.vname{font-size:12px;color:var(--mu);min-width:98px;text-align:center}
+.vsep{width:1px;height:22px;background:#3a3a3f;margin:0 4px}
+.ib.tx span{font-size:13px}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--mu);text-align:center;padding:20px}
+
+#panel{background:var(--s1);border-left:1px solid #222;overflow-y:auto;padding:12px 14px calc(24px + var(--bot));-webkit-overflow-scrolling:touch}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-bottom:10px;font-size:13px}
+.crumbs button{padding:4px 6px;border-radius:6px;color:var(--mu)}
+.crumbs button:hover{background:var(--s2)}
+.crumbs button.on{color:#fff;font-weight:600}
+.crumbs i{color:#555;font-style:normal}
+.card{background:var(--s2);border-radius:var(--r);padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:4px}
+.card-h{display:flex;align-items:center;gap:8px}
+.card-h em{margin-left:auto;font-style:normal;color:var(--mu);font-size:12px}
+.card .big{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+.card .big small{font-size:14px;color:var(--mu);font-weight:500}
+.sw-c{width:14px;height:14px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.sec{padding:12px 0;border-top:1px solid #232326;display:flex;flex-direction:column;gap:8px}
+.sec h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+.row .lbl{font-size:14px;color:#ddd;text-align:left}
+.row .lbl.link{color:var(--ac);padding:4px 0}
+.ctl{display:flex;align-items:center;gap:6px;justify-content:flex-end;min-width:0}
+.ctl select{max-width:190px}
+.num{display:inline-flex;align-items:center;background:var(--s3);border-radius:8px;height:34px;padding-right:8px}
+.num input{width:72px;background:none;border:0;padding:0 4px 0 10px;height:100%;text-align:right;font-size:16px;font-variant-numeric:tabular-nums;outline:none}
+.num i{font-style:normal;color:var(--mu);font-size:12px}
+.num:focus-within{box-shadow:0 0 0 2px var(--ac)}
+input[type=text]:not(.num input){background:var(--s3);border:0;border-radius:8px;height:34px;padding:0 10px;font-size:16px;outline:none;min-width:0;width:100%}
+input[type=text]:focus{box-shadow:0 0 0 2px var(--ac)}
+#pname:focus{box-shadow:none}
+.row input[type=text]{max-width:190px}
+select{background:var(--s3);border:0;border-radius:8px;height:34px;padding:0 8px;font-size:15px;outline:none;min-width:0;width:100%}
+.seg{display:flex;background:var(--s3);border-radius:9px;padding:2px;gap:2px}
+.seg button{flex:1;padding:7px 6px;border-radius:7px;font-size:13px;color:#ccc;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.seg button.on{background:#55555c;color:#fff;font-weight:600}
+.row .seg{flex:none}
+.sw{position:relative;width:46px;height:28px;flex:none}
+.sw input{opacity:0;position:absolute;inset:0;cursor:pointer;z-index:1;margin:0}
+.sw span{position:absolute;inset:0;border-radius:14px;background:var(--s4);transition:background .2s}
+.sw span::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked+span{background:#30d158}
+.sw input:checked+span::after{transform:translateX(18px)}
+.step{display:inline-flex;align-items:center;background:var(--s3);border-radius:9px;height:34px}
+.step button{width:36px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:9px}
+.step button:active{background:var(--s4)}
+.step b{min-width:28px;text-align:center;font-variant-numeric:tabular-nums}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.act{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:var(--r);background:var(--s2);font-size:13px;color:#ddd;border:1px solid #2a2a2e}
+.act:hover:not(:disabled){border-color:var(--ac)}
+.act:active:not(:disabled){background:var(--s3)}
+.act svg{color:var(--ac)}
+.pill{height:30px;padding:0 10px;border-radius:15px;background:var(--s3);font-size:12px;color:var(--mu)}
+.pill.on{background:rgba(10,132,255,.2);color:var(--ac);font-weight:600}
+.sizes{display:flex;flex-direction:column;gap:4px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 14px;border-radius:10px;background:var(--s3);font-size:14px;font-weight:550}
+.btn:hover:not(:disabled){background:var(--s4)}
+.btn.primary{background:var(--ac);color:#fff}
+.btn.primary:hover{background:#2b95ff}
+.btn.danger{color:var(--dn)}
+.btn.wide{width:100%}
+.dims3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dims3 label,.grid2 label,.grid3 label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu)}
+.dims3 .num,.grid2 .num,.grid3 .num{width:100%}
+.dims3 .num input,.grid2 .num input,.grid3 .num input{width:100%}
+.warn{color:#ffd60a;font-size:13px;padding-left:16px}
+p.warn{padding-left:0}
+.empty-panel{display:flex;flex-direction:column;gap:12px;align-items:flex-start;color:var(--mu);padding:12px 0}
+
+/* ---------- páginas ---------- */
+.page{max-width:1100px;margin:0 auto;padding:20px 18px calc(40px + var(--bot));display:flex;flex-direction:column;gap:14px}
+.page h2{font-size:22px;margin-top:10px}
+.page-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.mat{background:var(--s2);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.mat-h{display:flex;align-items:center;gap:8px}
+.color{position:relative;width:34px;height:34px;border-radius:9px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);overflow:hidden;cursor:pointer}
+.color input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:var(--s2);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;min-width:120px}
+.stat b{font-size:24px;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mu)}
+.matblock{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.mat-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mat-title b{font-size:17px}
+.mat-title .muted{font-size:13px}
+.sheets{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px}
+.sheet-card{background:var(--s2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.sheet-card figcaption{font-size:13px;color:var(--mu)}
+.sheet-card figcaption b{color:#fff}
+.sheet-svg{width:100%;height:auto;display:block}
+.sheet-svg .board{fill:#3a3a40;stroke:#55555c;stroke-width:4}
+.sheet-svg .grain{stroke:rgba(255,255,255,.06);stroke-width:3}
+.sheet-svg .part{stroke:#111;stroke-width:3}
+.sheet-svg .band{stroke:#ff9f0a;stroke-linecap:butt}
+.sheet-svg text{text-anchor:middle;dominant-baseline:middle;font-family:-apple-system,system-ui,sans-serif;pointer-events:none}
+.tbl-wrap{overflow-x:auto;background:var(--s2);border-radius:14px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-size:12px;color:var(--mu);font-weight:600;padding:10px 12px;border-bottom:1px solid #2c2c30;white-space:nowrap}
+.tbl td{padding:9px 12px;border-bottom:1px solid #26262a;vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl td small{display:block;color:var(--mu);font-size:12px}
+.tbl td.codes{font-size:12px;color:var(--mu);max-width:260px}
+.tbl tr.total td{font-weight:700;font-size:16px}
+.bands{display:inline-flex;gap:4px}
+.bands i{font-style:normal;font-size:12px;font-weight:700;padding:2px 6px;border-radius:6px;background:rgba(255,159,10,.18);color:#ff9f0a}
+.print-only{display:none}
+
+/* ---------- modal, menú, aviso ---------- */
+#modal,#menu{position:fixed;inset:0;z-index:20;display:none}
+#modal.on,#menu.on{display:block}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.scrim.clear{background:transparent}
+.sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 40px);background:#1a1a1d;border:1px solid #2e2e33;border-radius:18px;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.sheet.wide{width:min(680px,calc(100vw - 24px))}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 4px 18px}
+.sheet-h b{font-size:17px}
+.sheet-b{padding:8px 18px 18px;overflow-y:auto}
+.col{display:flex;flex-direction:column;gap:12px}
+.col h4{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu)}
+.stack{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu)}
+.col .btns{justify-content:flex-end;margin-top:4px}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.tpl{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px;border-radius:12px;background:var(--s2);border:1px solid #2c2c30;text-align:left}
+.tpl b{font-size:14px}
+.tpl small{font-size:12px;color:var(--mu)}
+.tpl.on{border-color:var(--ac);background:rgba(10,132,255,.12)}
+.tpl-ic{color:var(--ac);margin-bottom:4px}
+details summary{cursor:pointer;color:var(--ac);font-size:14px}
+details ol{margin:8px 0 0 18px;display:flex;flex-direction:column;gap:4px}
+.plist{display:flex;flex-direction:column;gap:6px}
+.pitem{display:flex;align-items:center;gap:6px;background:var(--s2);border-radius:12px;padding-right:6px}
+.pitem.on{box-shadow:inset 0 0 0 1px var(--ac)}
+.pmain{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;text-align:left;min-width:0}
+.pmain small{color:var(--mu);font-size:12px}
+.menu-list{position:absolute;width:260px;background:#1f1f23;border:1px solid #333;border-radius:14px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+.menu-it{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:9px;font-size:14px;text-align:left}
+.menu-it:hover{background:var(--s3)}
+.menu-it small{margin-left:auto;color:var(--mu);font-size:12px}
+.menu-it svg{color:var(--mu)}
+.menu-list hr{border:0;border-top:1px solid #333;margin:4px 6px}
+#toast{position:fixed;left:50%;bottom:calc(80px + var(--bot));transform:translate(-50%,20px);background:#2c2c30;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:30;max-width:calc(100vw - 32px);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- celular ---------- */
+@media (max-width:820px){
+  .bar{flex-wrap:wrap;height:auto;padding:4px 6px 6px;row-gap:4px}
+  #pname{flex:1;max-width:none;width:auto}
+  #tabs{order:5;width:100%;margin:0}
+  #tabs button{flex:1;padding:7px 4px}
+  #tab-design{grid-template-columns:1fr;grid-template-rows:minmax(0,56%) minmax(0,44%)}
+  #panel{border-left:0;border-top:1px solid #222}
+  #viewbar{bottom:10px;max-width:calc(100vw - 16px);overflow-x:auto}
+  .vname{display:none}
+  .ib.tx span{display:none}
+  .sheets{grid-template-columns:1fr}
+  .dims3 .num input{font-size:16px}
+}
+@media (max-width:820px) and (orientation:landscape){
+  #tab-design{grid-template-columns:1fr 300px;grid-template-rows:1fr}
+  #panel{border-top:0;border-left:1px solid #222}
+}
+
+/* ---------- impresión ---------- */
+@media print{
+  @page{margin:12mm}
+  html,body{height:auto;overflow:visible;background:#fff;color:#000}
+  body{display:block}
+  #top,#modal,#menu,#toast,.noprint{display:none!important}
+  main,.tab{position:static;overflow:visible}
+  #tab-design,#tab-materials{display:none!important}
+  body[data-tab=cuts] #tab-list,body[data-tab=list] #tab-cuts{display:none!important}
+  .page{max-width:none;padding:0}
+  .print-only{display:block}
+  .muted{color:#555}
+  .stat,.sheet-card,.tbl-wrap{background:#fff;border:1px solid #ccc}
+  .stat b,.sheet-card figcaption b{color:#000}
+  .sheets{grid-template-columns:1fr}
+  .sheet-card{break-inside:avoid;page-break-inside:avoid}
+  .sheet-svg .board{fill:#f4f4f4;stroke:#888}
+  .sheet-svg .part{stroke:#000}
+  .tbl th,.tbl td{border-color:#ccc;color:#000}
+  .tbl td small,.tbl td.codes{color:#444}
+  .matblock{break-inside:auto}
+  .mat-title{break-after:avoid}
+}
+</style>
+<title>Muebles</title>
+</head><body data-tab="design">
+<header id="top">
+  <div class="bar">
+    <a class="ib back" href="../" aria-label="Volver a Kit"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></a>
+    <input id="pname" aria-label="Nombre del proyecto" spellcheck="false">
+    <span id="sync" class="sync"></span>
+    <nav id="tabs">
+      <button data-tab="design" class="on">Diseño</button>
+      <button data-tab="materials">Materiales</button>
+      <button data-tab="cuts">Cortes</button>
+      <button data-tab="list">Lista</button>
+    </nav>
+    <div class="tools">
+      <button id="undo" class="ib" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"></button>
+      <button id="redo" class="ib" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer"></button>
+      <button id="more" class="ib" title="Archivo" aria-label="Archivo"></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="tab-design" class="tab">
+    <div id="stage">
+      <div id="chips"></div>
+      <canvas id="cv"></canvas>
+      <div id="viewbar"></div>
+      <div id="empty" hidden>
+        <p>Empieza por el volumen exterior del mueble.</p>
+        <button id="emptyBtn" class="btn primary">Crear mueble</button>
+      </div>
+    </div>
+    <aside id="panel"></aside>
+  </section>
+  <section id="tab-materials" class="tab" hidden></section>
+  <section id="tab-cuts" class="tab" hidden></section>
+  <section id="tab-list" class="tab" hidden></section>
+</main>
+
+<input id="fileIn" type="file" accept=".json,application/json" hidden>
+<div id="modal"></div>
+<div id="menu"></div>
+<div id="toast" role="status"></div>
+<script type="module">
+// ===== model.js =====
+// Modelo de datos: proyecto → materiales + muebles. Cada mueble tiene un volumen
+// exterior fijo (W×H×D) y un árbol de espacios interiores que se subdivide hacia dentro.
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const SETTINGS = {
+  kerf: 4,        // espesor de la sierra (mm)
+  trim: 10,       // refilado de cada borde de la plancha (mm)
+  gap: 3,         // holgura entre frentes (mm)
+  slideGap: 13,   // holgura lateral por corredera (mm)
+  snap: 1,        // paso al arrastrar repisas (mm)
+  bandPrice: 0,   // precio del tapacanto por metro
+  hingePrice: 0, slidePrice: 0, handlePrice: 0,
+};
+
+function defaultMaterials() {
+  return [
+    { id: 'mel-bl-18', name: 'Melamina blanca 18', color: '#ecebe6', t: 18, L: 2440, W: 1830, grain: false, band: true, price: 0 },
+    { id: 'mel-ro-18', name: 'Melamina roble 18', color: '#c49a6c', t: 18, L: 2440, W: 1830, grain: true, band: true, price: 0 },
+    { id: 'mel-gr-18', name: 'Melamina grafito 18', color: '#55585e', t: 18, L: 2440, W: 1830, grain: false, band: true, price: 0 },
+    { id: 'mel-bl-15', name: 'Melamina blanca 15', color: '#e6e4de', t: 15, L: 2440, W: 1830, grain: false, band: true, price: 0 },
+    { id: 'hdf-3', name: 'HDF blanco 3', color: '#f6f4ef', t: 3, L: 2440, W: 1830, grain: false, band: false, price: 0 },
+  ];
+}
+
+function newProject(name = 'Proyecto nuevo') {
+  const now = Date.now();
+  return {
+    format: 'kit-muebles', version: 1, id: uid(), name, created: now, updated: now,
+    settings: { ...SETTINGS }, materials: defaultMaterials(), furniture: [], active: null,
+  };
+}
+
+// Completa campos que falten (archivos viejos o editados a mano).
+function normalize(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.furniture)) throw new Error('El archivo no es un proyecto de muebles');
+  p.format = 'kit-muebles';
+  p.id ||= uid();
+  p.name ||= 'Proyecto';
+  p.settings = { ...SETTINGS, ...(p.settings || {}) };
+  if (!Array.isArray(p.materials) || !p.materials.length) p.materials = defaultMaterials();
+  for (const m of p.materials) {
+    m.id ||= uid(); m.t = +m.t || 18; m.L = +m.L || 2440; m.W = +m.W || 1830;
+    m.color ||= '#cccccc'; m.name ||= 'Material'; m.band ??= m.t > 6; m.grain ??= false; m.price = +m.price || 0;
+  }
+  const ids = new Set(p.materials.map(m => m.id));
+  for (const f of p.furniture) {
+    const c = f.carcass ||= {};
+    const def = carcassDefaults(p);
+    for (const k in def) if (c[k] === undefined) c[k] = def[k];
+    for (const k of ['mat', 'backMat', 'frontMat', 'drawerMat', 'drawerBottomMat']) if (!ids.has(c[k])) c[k] = def[k];
+    f.id ||= uid(); f.qty = Math.max(1, +f.qty || 1);
+    f.root = fixNode(f.root || node());
+  }
+  if (!p.furniture.some(f => f.id === p.active)) p.active = p.furniture[0]?.id || null;
+  return p;
+}
+
+function fixNode(n) {
+  n.id ||= uid(); n.children ||= []; n.size ??= null; n.split ??= null;
+  n.sepMat ??= null; n.sepVirtual ??= false; n.sepSetback ??= 0; n.front ??= null; n.rod ??= false;
+  if (!n.split) n.children = [];
+  n.children.forEach(fixNode);
+  return n;
+}
+
+const node = (o = {}) => ({
+  id: uid(), size: null, split: null, children: [], sepMat: null, sepVirtual: false,
+  sepSetback: 0, front: null, rod: false, ...o,
+});
+
+const matById = (p, id) => p.materials.find(m => m.id === id) || p.materials[0];
+
+function pickMat(p, test, fallback) {
+  return (p.materials.find(test) || fallback || p.materials[0]).id;
+}
+
+function carcassDefaults(p) {
+  const thick = p.materials.find(m => m.t >= 15) || p.materials[0];
+  return {
+    mat: thick.id,
+    build: 'sides',          // 'sides' laterales enteros · 'top' techo y piso enteros
+    top: true, bottom: true,
+    plinth: 0,               // altura del zócalo (0 = sin zócalo)
+    plinthSetback: 50,       // retranqueo del zócalo
+    back: 'overlay',         // 'overlay' clavado atrás · 'inset' embutido · 'none'
+    backMat: pickMat(p, m => m.t <= 6, thick),
+    backInset: 10,           // distancia del fondo embutido al borde trasero
+    groove: 0,               // profundidad de la ranura del fondo embutido
+    fronts: 'overlay',       // 'overlay' sobrepuestos · 'inset' embutidos
+    frontMat: thick.id,
+    drawerMat: pickMat(p, m => m.t >= 12 && m.t <= 16, thick),
+    drawerBottomMat: pickMat(p, m => m.t <= 6, thick),
+  };
+}
+
+const door = (leaves = 1, hinge = 'left') => ({ type: 'door', leaves, hinge, handle: true, mat: null });
+const drawerFront = () => ({ type: 'drawer', handle: true, mat: null });
+
+// ---------- árbol ----------
+
+function walk(n, fn, parent = null, index = 0, depth = 0) {
+  fn(n, parent, index, depth);
+  n.children.forEach((c, i) => walk(c, fn, n, i, depth + 1));
+}
+
+function find(root, id) {
+  let res = null;
+  const path = [];
+  (function rec(n, parent, index) {
+    if (res) return;
+    path.push(n);
+    if (n.id === id) res = { node: n, parent, index, path: path.slice() };
+    else n.children.forEach((c, i) => rec(c, n, i));
+    path.pop();
+  })(root, null, 0);
+  return res;
+}
+
+function anyFront(n) {
+  let has = false;
+  walk(n, x => { if (x.front) has = true; });
+  return has;
+}
+
+// Divide un espacio vacío en count+1 partes con count repisas ('h') o divisiones ('v').
+function splitNode(n, dir, count) {
+  count = Math.max(1, Math.min(30, count | 0));
+  if (n.front?.type === 'drawer') n.front = null;
+  n.split = dir; n.sepVirtual = false;
+  n.children = Array.from({ length: count + 1 }, () => node());
+  if (n.rod) { n.children[dir === 'h' ? n.children.length - 1 : 0].rod = true; n.rod = false; }
+}
+
+// Llena el espacio con una cajonera de n cajones (sin piezas entre cajones).
+function makeDrawers(n, count) {
+  count = Math.max(1, Math.min(12, count | 0));
+  n.rod = false;
+  if (n.front) n.front = null;
+  if (count === 1) { n.split = null; n.children = []; n.front = drawerFront(); return; }
+  n.split = 'h'; n.sepVirtual = true;
+  n.children = Array.from({ length: count }, () => node({ front: drawerFront() }));
+}
+
+function setChildCount(n, count) {
+  count = Math.max(1, Math.min(30, count | 0));
+  const tmpl = n.children[n.children.length - 1];
+  while (n.children.length < count) {
+    n.children.push(node(tmpl?.front?.type === 'drawer' ? { front: drawerFront() } : {}));
+  }
+  while (n.children.length > count) n.children.pop();
+  if (n.children.length === 1) collapse(n);
+}
+
+// Quita la repisa/división i (entre los hijos i e i+1): el hijo i se queda con el espacio de ambos.
+function removeSeparator(n, i, sepThickness = 0) {
+  const a = n.children[i], b = n.children[i + 1];
+  if (!a || !b) return;
+  const keep = (!a.split && !a.front && !a.rod) ? b : a;
+  keep.size = a.size != null && b.size != null ? a.size + b.size + sepThickness : null;
+  n.children.splice(i, 2, keep);
+  if (n.children.length === 1) collapse(n);
+}
+
+function removeChild(n, i) {
+  n.children.splice(i, 1);
+  if (n.children.length === 1) collapse(n);
+}
+
+// Un nodo dividido con un solo hijo se vuelve ese hijo (conserva el frente del padre si lo tiene).
+function collapse(n) {
+  const c = n.children[0];
+  n.split = c ? c.split : null;
+  n.children = c ? c.children : [];
+  n.sepVirtual = c ? c.sepVirtual : false;
+  n.sepMat = c ? c.sepMat : n.sepMat;
+  n.sepSetback = c ? c.sepSetback : 0;
+  if (c) { n.rod = n.rod || c.rod; if (!n.front) n.front = c.front; }
+}
+
+function clearNode(n) {
+  n.split = null; n.children = []; n.rod = false;
+  if (n.front?.type === 'drawer') n.front = null;
+}
+
+function cloneTree(n) {
+  const c = JSON.parse(JSON.stringify(n));
+  walk(c, x => { x.id = uid(); });
+  return c;
+}
+
+// ---------- plantillas ----------
+
+const L = (o) => node(o);
+const H = (children, o) => node({ split: 'h', children, ...o });
+const V = (children, o) => node({ split: 'v', children, ...o });
+const DR = (n, o) => node({ split: 'h', sepVirtual: true, children: Array.from({ length: n }, () => node({ front: drawerFront() })), ...o });
+
+const TEMPLATES = [
+  { id: 'vacio', name: 'Caja vacía', W: 800, H: 900, D: 400, desc: 'Solo estructura', make: () => ({ root: L() }) },
+  { id: 'librero', name: 'Librero', W: 800, H: 1800, D: 300, desc: '4 repisas, sin puertas',
+    make: () => ({ root: H([L(), L(), L(), L(), L()]) }) },
+  { id: 'bajo', name: 'Mueble bajo', W: 600, H: 870, D: 560, desc: 'Cajón arriba, puerta y repisa',
+    make: (w) => ({ carcass: { plinth: 100 }, root: H([L({ size: 140, front: drawerFront() }), H([L(), L()], { front: door(w > 600 ? 2 : 1) })]) }) },
+  { id: 'alacena', name: 'Alacena', W: 800, H: 700, D: 330, desc: '2 puertas y 1 repisa',
+    make: (w) => ({ root: H([L(), L()], { front: door(w > 500 ? 2 : 1) }) }) },
+  { id: 'cajonera', name: 'Cajonera', W: 500, H: 800, D: 450, desc: '4 cajones', make: () => ({ carcass: { plinth: 60 }, root: DR(4) }) },
+  { id: 'velador', name: 'Velador', W: 450, H: 550, D: 400, desc: '2 cajones y nicho', make: () => ({ root: H([DR(2, { size: 300 }), L()]) }) },
+  { id: 'closet', name: 'Clóset', W: 1200, H: 2000, D: 580, desc: 'Barra, repisas y cajones',
+    make: () => ({ carcass: { plinth: 80 }, root: V([
+      H([L({ size: 330 }), L({ rod: true })], { front: door(1, 'left') }),
+      H([H([L(), L(), L()], { front: door(1, 'right') }), DR(3, { size: 540 })]),
+    ]) }) },
+  { id: 'rack', name: 'Rack TV', W: 1600, H: 500, D: 400, desc: 'Puertas a los lados, nicho al centro',
+    make: () => ({ root: V([L({ front: door(1, 'left') }), H([L(), L()]), L({ front: door(1, 'right') })]) }) },
+];
+
+function newMueble(p, { name, W, H: h, D, template = 'vacio' } = {}) {
+  const t = TEMPLATES.find(x => x.id === template) || TEMPLATES[0];
+  W = +W || t.W; h = +h || t.H; D = +D || t.D;
+  const made = t.make(W, h, D);
+  return {
+    id: uid(), name: name || t.name, qty: 1, W, H: h, D,
+    carcass: { ...carcassDefaults(p), ...(made.carcass || {}) },
+    root: made.root,
+  };
+}
+
+// ===== build.js =====
+// Convierte un mueble (volumen exterior + árbol de espacios) en piezas rectangulares.
+// Ejes: x = ancho (izq→der), y = profundidad (0 = frente), z = alto (0 = piso). Todo en mm.
+// Todas las piezas quedan dentro de [0,W]×[0,D]×[0,H]: lo que se agrega reduce el interior.
+
+
+const SLIDES = [250, 300, 350, 400, 450, 500, 550, 600, 650];
+
+function hingesFor(h) { return h <= 900 ? 2 : h <= 1500 ? 3 : h <= 2000 ? 4 : 5; }
+
+function buildMueble(m, P) {
+  const S = P.settings, c = m.carcass;
+  const mat = id => matById(P, id);
+  const cm = mat(c.mat), t = cm.t;
+  const W = m.W, H = m.H, D = m.D;
+  const overlay = c.fronts === 'overlay';
+  const pieces = [], spaces = [], layout = new Map(), hw = [], warnings = [];
+
+  // espesor máximo de frentes: con frentes sobrepuestos la caja retrocede ese espesor
+  let tfMax = 0;
+  walk(m.root, n => { if (n.front) tfMax = Math.max(tfMax, mat(n.front.mat || c.frontMat).t); });
+  const hasFronts = anyFront(m.root);
+  const back = c.back !== 'none' ? mat(c.backMat) : null;
+  const tb = back ? back.t : 0;
+  const cy0 = overlay && hasFronts ? tfMax : 0;
+  const cy1 = c.back === 'overlay' ? D - tb : D;
+  const zp = Math.max(0, +c.plinth || 0);
+  const ps = Math.max(0, +c.plinthSetback || 0);
+
+  const add = (o) => {
+    const b = o.box;
+    if (b[3] - b[0] <= 0.05 || b[4] - b[1] <= 0.05 || b[5] - b[2] <= 0.05) {
+      warnings.push(`${o.name}: no cabe (medida ≤ 0)`);
+      return null;
+    }
+    const p = { kind: 'panel', bands: [], mid: m.id, ...o };
+    p.id = m.id + ':' + o.key;
+    pieces.push(p);
+    return p;
+  };
+
+  // ---------- estructura ----------
+  const zb = zp + (c.bottom ? t : 0);           // cara superior del piso
+  const zt = H - (c.top ? t : 0);               // cara inferior del techo
+  if (c.build === 'top') {
+    if (c.top) add({ key: 'top', role: 'top', name: 'Techo', mat: c.mat, box: [0, cy0, H - t, W, cy1, H], thin: 'z', grain: 'x', bands: ['y0', 'x0', 'x1'] });
+    if (c.bottom) add({ key: 'bottom', role: 'bottom', name: 'Piso', mat: c.mat, box: [0, cy0, zp, W, cy1, zp + t], thin: 'z', grain: 'x', bands: ['y0', 'x0', 'x1'] });
+    add({ key: 'sideL', role: 'side', name: 'Lateral izquierdo', mat: c.mat, box: [0, cy0, zb, t, cy1, zt], thin: 'x', grain: 'z', bands: ['y0'] });
+    add({ key: 'sideR', role: 'side', name: 'Lateral derecho', mat: c.mat, box: [W - t, cy0, zb, W, cy1, zt], thin: 'x', grain: 'z', bands: ['y0'] });
+    if (zp > 0) add({ key: 'plinth', role: 'plinth', name: 'Zócalo', mat: c.mat, box: [0, cy0 + ps, 0, W, cy0 + ps + t, zp], thin: 'y', grain: 'x', bands: [] });
+  } else {
+    add({ key: 'sideL', role: 'side', name: 'Lateral izquierdo', mat: c.mat, box: [0, cy0, 0, t, cy1, H], thin: 'x', grain: 'z', bands: c.top ? ['y0', 'z1'] : ['y0'] });
+    add({ key: 'sideR', role: 'side', name: 'Lateral derecho', mat: c.mat, box: [W - t, cy0, 0, W, cy1, H], thin: 'x', grain: 'z', bands: c.top ? ['y0', 'z1'] : ['y0'] });
+    if (c.top) add({ key: 'top', role: 'top', name: 'Techo', mat: c.mat, box: [t, cy0, H - t, W - t, cy1, H], thin: 'z', grain: 'x', bands: ['y0'] });
+    if (c.bottom) add({ key: 'bottom', role: 'bottom', name: 'Piso', mat: c.mat, box: [t, cy0, zp, W - t, cy1, zp + t], thin: 'z', grain: 'x', bands: ['y0'] });
+    if (zp > 0) add({ key: 'plinth', role: 'plinth', name: 'Zócalo', mat: c.mat, box: [t, cy0 + ps, 0, W - t, cy0 + ps + t, zp], thin: 'y', grain: 'x', bands: [] });
+  }
+
+  let yIn = cy1; // cara trasera del interior
+  if (c.back === 'overlay') {
+    add({ key: 'back', role: 'back', name: 'Fondo', mat: c.backMat, box: [0, D - tb, zp, W, D, H], thin: 'y', grain: 'z' });
+  } else if (c.back === 'inset') {
+    const g = Math.max(0, +c.groove || 0), bi = Math.max(0, +c.backInset || 0);
+    yIn = D - bi - tb;
+    add({ key: 'back', role: 'back', name: 'Fondo', mat: c.backMat, box: [t - g, yIn, zb - (c.bottom ? g : 0), W - t + g, D - bi, zt + (c.top ? g : 0)], thin: 'y', grain: 'z' });
+  }
+
+  // ---------- interior ----------
+  const ext = th => ({ t: th, ext: true });
+  const rootBox = { x0: t, x1: W - t, y0: cy0, y1: yIn, z0: zb, z1: zt };
+  const rootBounds = { l: ext(t), r: ext(t), b: ext(c.bottom ? t : 0), t: ext(c.top ? t : 0) };
+  layoutNode(m.root, rootBox, rootBounds);
+
+  function layoutNode(n, box, bounds) {
+    const fm = n.front ? mat(n.front.mat || c.frontMat) : null;
+    // con frente embutido el interior empieza detrás del frente
+    const iy0 = box.y0 + (fm && !overlay ? fm.t : 0);
+    const inner = { ...box, y0: iy0 };
+    const L = { box, inner, bounds, sizes: null, axis: null, sep: 0 };
+    layout.set(n.id, L);
+    if (n.front) makeFront(n, box, bounds, fm);
+
+    if (n.split && n.children.length) {
+      const axis = n.split === 'h' ? 'z' : 'x';
+      const sm = n.sepVirtual ? null : mat(n.sepMat || c.mat);
+      const s = sm ? sm.t : 0;
+      const k = n.children.length;
+      const extent = axis === 'z' ? box.z1 - box.z0 : box.x1 - box.x0;
+      const avail = extent - s * (k - 1);
+      let fixed = 0, autos = 0;
+      n.children.forEach(ch => { if (ch.size != null) fixed += +ch.size; else autos++; });
+      let sizes;
+      if (autos) {
+        const a = (avail - fixed) / autos;
+        if (a < 0) warnings.push('Las medidas fijas superan el espacio disponible');
+        sizes = n.children.map(ch => ch.size != null ? +ch.size : Math.max(0, a));
+      } else {
+        // todas fijas: el último absorbe la diferencia
+        sizes = n.children.map(ch => +ch.size);
+        sizes[k - 1] = avail - (fixed - sizes[k - 1]);
+        if (sizes[k - 1] < 0) { warnings.push('Las medidas fijas superan el espacio disponible'); sizes[k - 1] = 0; }
+      }
+      L.sizes = sizes; L.axis = axis; L.sep = s;
+      const between = { t: s, ext: false };
+      if (axis === 'z') {
+        let cur = box.z1;
+        n.children.forEach((ch, i) => {
+          const z1 = cur, z0 = cur - sizes[i];
+          layoutNode(ch, { ...inner, z0, z1 }, { ...bounds, t: i === 0 ? bounds.t : between, b: i === k - 1 ? bounds.b : between });
+          if (i < k - 1 && s > 0) {
+            add({ key: 'sep-' + n.id + '-' + i, role: 'shelf', name: 'Repisa', mat: n.sepMat || c.mat, nid: n.id, sepIndex: i,
+              box: [box.x0, iy0 + (+n.sepSetback || 0), z0 - s, box.x1, box.y1, z0], thin: 'z', grain: 'x', bands: ['y0'] });
+          }
+          cur = z0 - s;
+        });
+      } else {
+        let cur = box.x0;
+        n.children.forEach((ch, i) => {
+          const x0 = cur, x1 = cur + sizes[i];
+          layoutNode(ch, { ...inner, x0, x1 }, { ...bounds, l: i === 0 ? bounds.l : between, r: i === k - 1 ? bounds.r : between });
+          if (i < k - 1 && s > 0) {
+            add({ key: 'sep-' + n.id + '-' + i, role: 'divider', name: 'División', mat: n.sepMat || c.mat, nid: n.id, sepIndex: i,
+              box: [x1, iy0 + (+n.sepSetback || 0), box.z0, x1 + s, box.y1, box.z1], thin: 'x', grain: 'z', bands: ['y0'] });
+          }
+          cur = x1 + s;
+        });
+      }
+    } else {
+      spaces.push({ nid: n.id, mid: m.id, box: inner });
+      if (n.rod) {
+        const len = inner.x1 - inner.x0;
+        const zc = inner.z1 - 60, yc = (inner.y0 + inner.y1) / 2;
+        pieces.push({ id: m.id + ':rod-' + n.id, key: 'rod-' + n.id, kind: 'hw', role: 'rod', name: 'Barra de colgar', mid: m.id, nid: n.id, color: '#a9adb3',
+          box: [inner.x0, yc - 12, zc - 12, inner.x1, yc + 12, zc + 12] });
+        hw.push({ key: 'rod', name: 'Barra de colgar (tubo)', qty: 1, len: Math.round(len), unit: 'mm' });
+        hw.push({ key: 'rodsup', name: 'Soporte de barra', qty: 2 });
+      }
+    }
+  }
+
+  function makeFront(n, box, bounds, fm) {
+    const f = n.front, g = +S.gap || 0, tf = fm.t;
+    let x0, x1, z0, z1, y0, y1;
+    if (overlay) {
+      // cubre el canto de la pieza vecina: entera si es exterior, la mitad si es interior
+      const e = s => bounds[s].ext ? bounds[s].t : bounds[s].t / 2 - g / 2;
+      x0 = box.x0 - e('l'); x1 = box.x1 + e('r'); z0 = box.z0 - e('b'); z1 = box.z1 + e('t');
+      y0 = cy0 - tf; y1 = cy0;
+    } else {
+      const e = s => bounds[s].t > 0 ? g : g / 2;
+      x0 = box.x0 + e('l'); x1 = box.x1 - e('r'); z0 = box.z0 + e('b'); z1 = box.z1 - e('t');
+      y0 = box.y0; y1 = box.y0 + tf;
+    }
+    const fmat = f.mat || c.frontMat;
+    const bands = ['x0', 'x1', 'z0', 'z1'];
+    if (f.type === 'door') {
+      const leaves = f.leaves === 2 ? 2 : 1;
+      const rects = leaves === 2
+        ? [[x0, (x0 + x1) / 2 - g / 2, 'left'], [(x0 + x1) / 2 + g / 2, x1, 'right']]
+        : [[x0, x1, f.hinge === 'right' ? 'right' : 'left']];
+      rects.forEach(([a, b, hinge], i) => {
+        const p = add({ key: 'door-' + n.id + '-' + i, role: 'door', name: leaves === 2 ? (i ? 'Puerta derecha' : 'Puerta izquierda') : 'Puerta',
+          mat: fmat, nid: n.id, box: [a, y0, z0, b, y1, z1], thin: 'y', grain: 'z', bands, front: true, hinge, handle: f.handle !== false ? 'door' : null });
+        if (p) {
+          hw.push({ key: 'hinge', name: 'Bisagra cazoleta 35 mm', qty: hingesFor(z1 - z0) });
+          if (f.handle !== false) hw.push({ key: 'handle', name: 'Tirador', qty: 1 });
+        }
+      });
+    } else if (f.type === 'drawer') {
+      const p = add({ key: 'dfront-' + n.id, role: 'drawerFront', name: 'Frente de cajón', mat: fmat, nid: n.id,
+        box: [x0, y0, z0, x1, y1, z1], thin: 'y', grain: 'x', bands, front: true, handle: f.handle !== false ? 'drawer' : null });
+      if (p && f.handle !== false) hw.push({ key: 'handle', name: 'Tirador', qty: 1 });
+      // caja del cajón
+      const bm = mat(c.drawerMat), bt = bm.t, bot = mat(c.drawerBottomMat), bbt = bot.t;
+      const by0 = overlay ? box.y0 : box.y0 + tf;
+      const depth = box.y1 - by0 - 10;
+      let len = SLIDES.filter(v => v <= depth).pop();
+      if (!len) { len = Math.floor(depth / 10) * 10; warnings.push(`Cajón con poca profundidad (${Math.round(depth)} mm): no hay corredera estándar`); }
+      const bw = box.x1 - box.x0 - 2 * (+S.slideGap || 0);
+      const bh = Math.min(box.z1 - box.z0 - 40, 250);
+      if (len < 100 || bw < 60 || bh < 50) { warnings.push('Un cajón es demasiado pequeño para su caja'); return; }
+      const bx0 = (box.x0 + box.x1) / 2 - bw / 2, bx1 = bx0 + bw, bz0 = box.z0 + 12, bz1 = bz0 + bh;
+      const k = n.id;
+      add({ key: 'dside-' + k + '-0', role: 'drawerSide', name: 'Lateral de cajón', mat: c.drawerMat, nid: n.id, box: [bx0, by0, bz0 + bbt, bx0 + bt, by0 + len, bz1], thin: 'x', grain: 'y', bands: ['z1'] });
+      add({ key: 'dside-' + k + '-1', role: 'drawerSide', name: 'Lateral de cajón', mat: c.drawerMat, nid: n.id, box: [bx1 - bt, by0, bz0 + bbt, bx1, by0 + len, bz1], thin: 'x', grain: 'y', bands: ['z1'] });
+      add({ key: 'dfi-' + k, role: 'drawerBox', name: 'Contrafrente de cajón', mat: c.drawerMat, nid: n.id, box: [bx0 + bt, by0, bz0 + bbt, bx1 - bt, by0 + bt, bz1], thin: 'y', grain: 'x', bands: ['z1'] });
+      add({ key: 'dback-' + k, role: 'drawerBox', name: 'Trasera de cajón', mat: c.drawerMat, nid: n.id, box: [bx0 + bt, by0 + len - bt, bz0 + bbt, bx1 - bt, by0 + len, bz1], thin: 'y', grain: 'x', bands: ['z1'] });
+      add({ key: 'dbot-' + k, role: 'drawerBottom', name: 'Fondo de cajón', mat: c.drawerBottomMat, nid: n.id, box: [bx0, by0, bz0, bx1, by0 + len, bz0 + bbt], thin: 'z', grain: 'x', bands: [] });
+      hw.push({ key: 'slide-' + len, name: `Corredera telescópica ${len} mm (par)`, qty: 1 });
+    }
+  }
+
+  // códigos de pieza: letra del mueble + número
+  const letter = code(P.furniture.indexOf(m));
+  let i = 0;
+  for (const p of pieces) if (p.kind !== 'hw') p.code = letter + (++i);
+
+  return { m, pieces, spaces, layout, hw, warnings, overlay, cy0 };
+}
+
+function code(i) {
+  let s = '';
+  i = Math.max(0, i);
+  do { s = String.fromCharCode(65 + (i % 26)) + s; i = Math.floor(i / 26) - 1; } while (i >= 0);
+  return s;
+}
+
+// Medidas de corte de una pieza: L (largo, sigue la veta), A (ancho), E (espesor) y tapacantos.
+function cutDims(p, mat) {
+  const b = p.box;
+  const d = { x: b[3] - b[0], y: b[4] - b[1], z: b[5] - b[2] };
+  const la = p.grain, wa = ['x', 'y', 'z'].find(a => a !== p.thin && a !== la);
+  let L = d[la], A = d[wa], bL = 0, bA = 0;
+  for (const f of p.bands || []) {
+    const ax = f[0];
+    const along = ['x', 'y', 'z'].find(a => a !== p.thin && a !== ax);
+    if (along === la) bL++; else bA++;
+  }
+  if (!mat.band) { bL = 0; bA = 0; }
+  if (!mat.grain && A > L) { [L, A] = [A, L]; [bL, bA] = [bA, bL]; }
+  return { L: r1(L), A: r1(A), E: r1(d[p.thin]), bL, bA };
+}
+
+const r1 = v => Math.round(v * 10) / 10;
+const fmt = v => {
+  const r = r1(v);
+  return Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ',');
+};
+
+// Lista de corte de todo el proyecto (cada mueble multiplicado por su cantidad).
+function cutList(P, builds) {
+  const rows = [];
+  for (const m of P.furniture) {
+    const b = builds.get(m.id);
+    if (!b) continue;
+    for (const p of b.pieces) {
+      if (p.kind === 'hw') continue;
+      const mat = matById(P, p.mat);
+      rows.push({ ...cutDims(p, mat), mat: mat.id, code: p.code, name: p.name, mueble: m.name, mid: m.id, qty: m.qty, pid: p.id });
+    }
+  }
+  return rows;
+}
+
+// Agrupa piezas iguales (material, medidas y tapacantos).
+function groupCuts(rows, matOrder = []) {
+  const map = new Map();
+  for (const r of rows) {
+    const k = [r.mat, r.L, r.A, r.bL, r.bA].join('|');
+    let g = map.get(k);
+    if (!g) map.set(k, g = { ...r, qty: 0, codes: [], names: new Set(), muebles: new Set() });
+    g.qty += r.qty;
+    g.codes.push(r.qty > 1 ? `${r.code}×${r.qty}` : r.code);
+    g.names.add(r.name); g.muebles.add(r.mueble);
+  }
+  const oi = id => { const i = matOrder.indexOf(id); return i < 0 ? 1e9 : i; };
+  return [...map.values()].sort((a, b) => oi(a.mat) - oi(b.mat) || a.mat.localeCompare(b.mat) || b.L - a.L || b.A - a.A);
+}
+
+function hardwareList(P, builds) {
+  const map = new Map();
+  for (const m of P.furniture) {
+    const b = builds.get(m.id);
+    if (!b) continue;
+    for (const h of b.hw) {
+      const k = h.key + (h.len ? '-' + h.len : '');
+      let g = map.get(k);
+      if (!g) map.set(k, g = { ...h, qty: 0 });
+      g.qty += h.qty * m.qty;
+    }
+  }
+  return [...map.values()];
+}
+
+// ===== nest.js =====
+// Optimizador de cortes en guillotina (cortes de lado a lado, como en una seccionadora).
+// Prueba varias heurísticas y se queda con la que usa menos planchas y deja el sobrante más concentrado.
+// La plancha se dibuja con x = largo (veta) e y = ancho.
+
+const ORDERS = [
+  (a, b) => b.w * b.h - a.w * a.h,
+  (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.w * b.h - a.w * a.h,
+  (a, b) => (b.w + b.h) - (a.w + a.h),
+  (a, b) => b.h - a.h || b.w - a.w,
+  (a, b) => b.w - a.w || b.h - a.h,
+  (a, b) => Math.min(b.w, b.h) - Math.min(a.w, a.h) || b.w * b.h - a.w * a.h,
+];
+const FITS = ['baf', 'bssf', 'blsf'];
+const SPLITS = ['slas', 'llas', 'sas', 'las', 'minas', 'maxas'];
+
+function score(fit, f, w, h) {
+  const dw = f.w - w, dh = f.h - h;
+  if (fit === 'baf') return (f.w * f.h - w * h) * 1e4 + Math.min(dw, dh);
+  if (fit === 'bssf') return Math.min(dw, dh) * 1e6 + Math.max(dw, dh);
+  return Math.max(dw, dh) * 1e6 + Math.min(dw, dh);
+}
+
+function splitHorizontal(rule, f, w, h) {
+  const dw = f.w - w, dh = f.h - h;
+  switch (rule) {
+    case 'slas': return dw <= dh;
+    case 'llas': return dw > dh;
+    case 'sas': return f.w <= f.h;
+    case 'las': return f.w > f.h;
+    case 'minas': return dh * w > dw * h ? false : true;
+    default: return dh * w > dw * h;
+  }
+}
+
+function run(parts, SW, SH, kerf, fit, rule) {
+  const sheets = [];
+  const newSheet = () => { const s = { free: [{ x: 0, y: 0, w: SW, h: SH }], placed: [], used: 0 }; sheets.push(s); return s; };
+  for (const p of parts) {
+    let best = null;
+    const tryIn = (s) => {
+      s.free.forEach((f, fi) => {
+        const opts = p.rot && p.w !== p.h ? [[p.w, p.h, false], [p.h, p.w, true]] : [[p.w, p.h, false]];
+        for (const [w, h, r] of opts) {
+          if (w <= f.w + 1e-6 && h <= f.h + 1e-6) {
+            const sc = score(fit, f, w, h);
+            if (!best || sc < best.sc) best = { s, fi, w, h, r, sc };
+          }
+        }
+      });
+    };
+    sheets.forEach(tryIn);
+    if (!best) tryIn(newSheet());
+    if (!best) continue; // no cabe (se filtra antes)
+    const { s, fi, w, h, r } = best;
+    const f = s.free[fi];
+    s.free.splice(fi, 1);
+    s.placed.push({ x: f.x, y: f.y, w, h, rot: r, part: p });
+    s.used += w * h;
+    const rw = f.w - w - kerf, bh = f.h - h - kerf;
+    let R, B;
+    if (splitHorizontal(rule, f, w, h)) {
+      B = { x: f.x, y: f.y + h + kerf, w: f.w, h: bh };
+      R = { x: f.x + w + kerf, y: f.y, w: rw, h };
+    } else {
+      R = { x: f.x + w + kerf, y: f.y, w: rw, h: f.h };
+      B = { x: f.x, y: f.y + h + kerf, w, h: bh };
+    }
+    if (R.w > 0 && R.h > 0) s.free.push(R);
+    if (B.w > 0 && B.h > 0) s.free.push(B);
+  }
+  return sheets;
+}
+
+// parts: [{ w: largo, h: ancho, rot: puede girar, ...datos }]
+function nest(parts, sheet, settings) {
+  const trim = Math.max(0, +settings.trim || 0), kerf = Math.max(0, +settings.kerf || 0);
+  const SW = sheet.L - 2 * trim, SH = sheet.W - 2 * trim;
+  const fits = p => (p.w <= SW && p.h <= SH) || (p.rot && p.h <= SW && p.w <= SH);
+  const ok = parts.filter(fits), bad = parts.filter(p => !fits(p));
+  let best = null, bestFit = -1;
+  for (const order of ORDERS) {
+    const sorted = ok.slice().sort(order);
+    for (const fit of FITS) for (const rule of SPLITS) {
+      const sh = run(sorted, SW, SH, kerf, fit, rule);
+      const fitness = sh.reduce((a, s) => a + (s.used / (SW * SH)) ** 2, 0);
+      if (!best || sh.length < best.length || (sh.length === best.length && fitness > bestFit)) { best = sh; bestFit = fitness; }
+    }
+  }
+  best ||= [];
+  // la plancha más llena primero
+  best.sort((a, b) => b.used - a.used);
+  const area = sheet.L * sheet.W;
+  const used = best.reduce((a, s) => a + s.used, 0);
+  return {
+    sheets: best.map(s => ({ placed: s.placed, used: s.used, util: s.used / area })),
+    unplaced: bad, trim, kerf, L: sheet.L, W: sheet.W,
+    util: best.length ? used / (best.length * area) : 0,
+    area: used,
+  };
+}
+
+// ===== iso.js =====
+// Vista isométrica en canvas 2D. Las piezas son cajas alineadas a los ejes, así que se
+// ordenan con el eje que las separa (orden topológico) y se pintan de atrás hacia adelante.
+
+const VIEWS = [[1, -1], [1, 1], [-1, 1], [-1, -1]]; // dirección horizontal de la cámara (x, y)
+const VIEW_NAMES = ['Frente · derecha', 'Atrás · derecha', 'Atrás · izquierda', 'Frente · izquierda'];
+const K = Math.sqrt(3) / 2;
+
+// ---------- color ----------
+const hex = c => { c = c.replace('#', ''); if (c.length === 3) c = [...c].map(x => x + x).join(''); const n = parseInt(c, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const css = ([r, g, b], a = 1) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const luminance = c => { const [r, g, b] = hex(c); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+const shadeCache = new Map();
+function shades(color) {
+  let s = shadeCache.get(color);
+  if (s) return s;
+  const c = hex(color), W = [255, 255, 255], B = [0, 0, 0];
+  const L = luminance(color);
+  s = { top: css(mix(c, W, 0.16)), front: css(c), side: css(mix(c, B, 0.16)), edge: L > 0.45 ? css(mix(c, B, 0.5)) : css(mix(c, W, 0.32)), ink: L > 0.5 ? '#222' : '#f4f4f4' };
+  shadeCache.set(color, s);
+  return s;
+}
+
+function inPoly(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function distSeg(px, py, [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+class Iso {
+  constructor(canvas) {
+    this.cv = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.vi = 0; this.scale = 0.3; this.panX = 0; this.panY = 0;
+    this.items = []; this.order = []; this.spaces = []; this.groups = [];
+    this.w = 1; this.h = 1; this.dpr = 1;
+  }
+
+  get ab() { return VIEWS[this.vi]; }
+  P(x, y, z) { const [a, b] = this.ab; return [(-b * x + a * y) * K, (a * x + b * y) / 2 - z]; }
+  S([X, Y]) { return [this.w / 2 + this.panX + X * this.scale, this.h / 2 + this.panY + Y * this.scale]; }
+  unS(sx, sy) { return [(sx - this.w / 2 - this.panX) / this.scale, (sy - this.h / 2 - this.panY) / this.scale]; }
+  // píxeles de pantalla por mm a lo largo de un eje del mundo
+  axisDir(axis) {
+    const o = this.P(0, 0, 0), e = this.P(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0);
+    return [(e[0] - o[0]) * this.scale, (e[1] - o[1]) * this.scale];
+  }
+
+  resize() {
+    const r = this.cv.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    if (w !== this.w || h !== this.h || dpr !== this.dpr) {
+      this.w = w; this.h = h; this.dpr = dpr;
+      this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
+      return true;
+    }
+    return false;
+  }
+
+  // items: [{ id, box:[x0,y0,z0,x1,y1,z1], color, front, ... }]; spaces: [{ nid, mid, box }]; groups: muebles con offset
+  setScene(items, spaces, groups) {
+    this.items = items; this.spaces = spaces; this.groups = groups;
+    this.prepare();
+  }
+
+  prepare() {
+    const [a, b] = this.ab;
+    const dx = this.P(1, 0, 0), dy = this.P(0, 1, 0);
+    const N = [[-dx[1], dx[0]], [-dy[1], dy[0]], [1, 0]];
+    for (const it of this.items) {
+      const [x0, y0, z0, x1, y1, z1] = it.box;
+      const P = (x, y, z) => this.P(x, y, z);
+      const xf = a > 0 ? x1 : x0, yf = b > 0 ? y1 : y0;
+      it.fTop = [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)];
+      it.fX = [P(xf, y0, z0), P(xf, y1, z0), P(xf, y1, z1), P(xf, y0, z1)];
+      it.fY = [P(x0, yf, z0), P(x1, yf, z0), P(x1, yf, z1), P(x0, yf, z1)];
+      const corners = [];
+      for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) corners.push(P(x, y, z));
+      it.iv = N.map(n => { let lo = Infinity, hi = -Infinity; for (const c of corners) { const d = c[0] * n[0] + c[1] * n[1]; if (d < lo) lo = d; if (d > hi) hi = d; } return [lo, hi]; });
+      it.depth = a * (x0 + x1) / 2 + b * (y0 + y1) / 2 + (z0 + z1) / 2;
+      it.corners = corners;
+    }
+    for (const s of this.spaces) {
+      const [x0, y0, z0, x1, y1, z1] = [s.box.x0, s.box.y0, s.box.z0, s.box.x1, s.box.y1, s.box.z1];
+      const yf = b > 0 ? y1 : y0;
+      s.face = [this.P(x0, yf, z0), this.P(x1, yf, z0), this.P(x1, yf, z1), this.P(x0, yf, z1)];
+    }
+    this.sort();
+  }
+
+  sort() {
+    const [a, b] = this.ab, items = this.items, n = items.length, e = 0.01, ei = 0.3;
+    const adj = Array.from({ length: n }, () => []), indeg = new Array(n).fill(0);
+    const before = (A, B) => { // ¿A se pinta antes que B? 1 sí, -1 no, 0 desconocido
+      const p = A.box, q = B.box;
+      if (p[3] <= q[0] + e) return a > 0 ? 1 : -1;
+      if (q[3] <= p[0] + e) return a > 0 ? -1 : 1;
+      if (p[4] <= q[1] + e) return b > 0 ? 1 : -1;
+      if (q[4] <= p[1] + e) return b > 0 ? -1 : 1;
+      if (p[5] <= q[2] + e) return 1;
+      if (q[5] <= p[2] + e) return -1;
+      return 0;
+    };
+    for (let i = 0; i < n; i++) {
+      const A = items[i];
+      for (let j = i + 1; j < n; j++) {
+        const B = items[j];
+        let ov = true;
+        for (let k = 0; k < 3; k++) if (A.iv[k][1] <= B.iv[k][0] + ei || B.iv[k][1] <= A.iv[k][0] + ei) { ov = false; break; }
+        if (!ov) continue;
+        let o = before(A, B);
+        if (!o) o = A.depth <= B.depth ? 1 : -1;
+        if (o > 0) { adj[i].push(j); indeg[j]++; } else { adj[j].push(i); indeg[i]++; }
+      }
+    }
+    const done = new Array(n).fill(false), out = [];
+    for (let c = 0; c < n; c++) {
+      let pick = -1;
+      for (let i = 0; i < n; i++) if (!done[i] && indeg[i] === 0 && (pick < 0 || items[i].depth < items[pick].depth)) pick = i;
+      if (pick < 0) for (let i = 0; i < n; i++) if (!done[i] && (pick < 0 || items[i].depth < items[pick].depth)) pick = i; // ciclo: rompe por profundidad
+      done[pick] = true; out.push(items[pick]);
+      for (const j of adj[pick]) indeg[j]--;
+    }
+    this.order = out;
+  }
+
+  bounds() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const it of this.items) for (const [x, y] of it.corners) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (!isFinite(x0)) return null;
+    return { x0, y0, x1, y1 };
+  }
+
+  // encuadra todo dejando lugar arriba (fichas) y abajo (barra de vista)
+  fit(pad = { t: 70, b: 86, l: 56, r: 56 }) {
+    this.resize();
+    const b = this.bounds();
+    if (!b) return;
+    const bw = Math.max(1, b.x1 - b.x0), bh = Math.max(1, b.y1 - b.y0);
+    const aw = Math.max(40, this.w - pad.l - pad.r), ah = Math.max(40, this.h - pad.t - pad.b);
+    this.scale = Math.max(0.02, Math.min(aw / bw, ah / bh, 2));
+    this.panX = (pad.l - pad.r) / 2 - ((b.x0 + b.x1) / 2) * this.scale;
+    this.panY = (pad.t - pad.b) / 2 - ((b.y0 + b.y1) / 2) * this.scale;
+  }
+
+  zoomAt(sx, sy, f) {
+    const ns = Math.max(0.02, Math.min(6, this.scale * f));
+    const [X, Y] = this.unS(sx, sy);
+    this.scale = ns;
+    this.panX = sx - this.w / 2 - X * ns;
+    this.panY = sy - this.h / 2 - Y * ns;
+  }
+
+  visible(it, st) { return !(it.front && st.fronts === 'hidden'); }
+
+  // Devuelve { piece } o { space } bajo el punto (px de pantalla).
+  pick(sx, sy, st, touch = false) {
+    const [X, Y] = this.unS(sx, sy);
+    const hit = it => inPoly(X, Y, it.fTop) || inPoly(X, Y, it.fX) || inPoly(X, Y, it.fY);
+    let piece = null, ghostFront = null;
+    for (let i = this.order.length - 1; i >= 0; i--) {
+      const it = this.order[i];
+      if (!this.visible(it, st) || !hit(it)) continue;
+      if (it.front && st.fronts === 'ghost') { ghostFront ||= it; continue; }
+      piece = it; break;
+    }
+    if (piece?.front) return { piece };
+    let space = null;
+    for (const s of this.spaces) if (inPoly(X, Y, s.face)) { space = s; break; }
+    const own = piece && space && piece.nid === space.nid && (piece.role === 'rod' || piece.role.startsWith('drawer'));
+    if (own) return { piece };
+    // repisas y divisiones: zona táctil más ancha alrededor del canto delantero (solo vistas de frente)
+    if (this.ab[1] < 0) {
+      const tol = (touch ? 16 : 7) / this.scale;
+      let sep = null, sd = Infinity;
+      for (const it of this.order) {
+        if (it.role !== 'shelf' && it.role !== 'divider') continue;
+        const f = it.fY;
+        const m = it.role === 'shelf'
+          ? [[(f[0][0] + f[3][0]) / 2, (f[0][1] + f[3][1]) / 2], [(f[1][0] + f[2][0]) / 2, (f[1][1] + f[2][1]) / 2]]
+          : [[(f[0][0] + f[1][0]) / 2, (f[0][1] + f[1][1]) / 2], [(f[3][0] + f[2][0]) / 2, (f[3][1] + f[2][1]) / 2]];
+        const d = distSeg(X, Y, m[0], m[1]);
+        if (d < tol && d < sd) { sd = d; sep = it; }
+      }
+      if (sep) return { piece: sep };
+    }
+    if (space) return { space };
+    if (piece) return { piece };
+    if (ghostFront) return { piece: ghostFront };
+    return null;
+  }
+
+  // ---------- dibujo ----------
+  poly(pts) {
+    const c = this.ctx;
+    c.beginPath();
+    pts.forEach((p, i) => { const [x, y] = this.S(p); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.closePath();
+  }
+
+  draw(st) {
+    this.resize();
+    const c = this.ctx, [a, b] = this.ab;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.clearRect(0, 0, this.w, this.h);
+    c.lineJoin = 'round';
+
+    // sombra en el piso
+    for (const g of this.groups) {
+      const { ox, W, D } = g, o = 14;
+      c.fillStyle = 'rgba(0,0,0,.35)';
+      this.poly([this.P(ox - o, -o, 0), this.P(ox + W + o, -o, 0), this.P(ox + W + o, D + o, 0), this.P(ox - o, D + o, 0)]);
+      c.fill();
+    }
+
+    const selId = st.selPiece, hovId = st.hoverPiece;
+    for (const it of this.order) {
+      if (!this.visible(it, st)) continue;
+      const sh = shades(it.color);
+      const ghost = it.front && st.fronts === 'ghost';
+      c.globalAlpha = ghost ? 0.16 : (st.dim && !it.focus ? 0.35 : 1);
+      c.lineWidth = 1;
+      for (const [f, fill] of [[it.fTop, sh.top], [it.fX, sh.side], [it.fY, sh.front]]) {
+        this.poly(f); c.fillStyle = fill; c.fill();
+      }
+      c.globalAlpha = ghost ? 0.55 : (st.dim && !it.focus ? 0.35 : 1);
+      c.strokeStyle = sh.edge;
+      for (const f of [it.fTop, it.fX, it.fY]) { this.poly(f); c.stroke(); }
+      if (it.front && b < 0) this.decorate(it, sh, ghost);
+      c.globalAlpha = 1;
+      // resaltado dentro del orden de pintado: respeta lo que tapa a la pieza
+      const isSel = it.id === selId || (st.selNode && it.nid === st.selNode && it.front && st.fronts !== 'hidden');
+      const isHov = it.id === hovId && !isSel;
+      if (isSel || isHov) {
+        c.lineWidth = isSel ? 2 : 1.5;
+        c.strokeStyle = isSel ? '#0a84ff' : 'rgba(10,132,255,.6)';
+        c.fillStyle = isSel ? 'rgba(10,132,255,.28)' : 'rgba(10,132,255,.10)';
+        for (const f of [it.fTop, it.fX, it.fY]) { this.poly(f); c.fill(); c.stroke(); }
+      }
+    }
+
+    // espacios
+    const sp = s => {
+      if (!s) return;
+      this.poly(s.face);
+      c.fillStyle = s === st.selSpaceObj ? 'rgba(10,132,255,.22)' : 'rgba(10,132,255,.10)';
+      c.fill();
+      c.setLineDash([5, 4]); c.lineWidth = 1.5; c.strokeStyle = '#0a84ff'; c.stroke(); c.setLineDash([]);
+    };
+    sp(st.hoverSpaceObj !== st.selSpaceObj ? st.hoverSpaceObj : null);
+    sp(st.selSpaceObj);
+
+    // contorno punteado de la selección por encima, por si está tapada
+    for (const it of this.order) {
+      if (it.id !== selId || !this.visible(it, st)) continue;
+      c.setLineDash([4, 4]); c.lineWidth = 1; c.strokeStyle = 'rgba(10,132,255,.7)';
+      for (const f of [it.fTop, it.fX, it.fY]) { this.poly(f); c.stroke(); }
+      c.setLineDash([]);
+    }
+
+    if (st.labels) this.drawLabels(st);
+    if (st.dims) for (const g of this.groups) this.drawDims(g);
+    if (st.drag) this.drawDrag(st.drag);
+  }
+
+  // tirador y símbolo de apertura en la cara frontal
+  decorate(it, sh, ghost) {
+    const c = this.ctx, [x0, y0, z0, x1, , z1] = it.box, y = y0;
+    const w = x1 - x0, h = z1 - z0;
+    if (it.role === 'door' && !ghost) {
+      // líneas de apertura: desde las esquinas del lado de la bisagra al centro del lado opuesto
+      const hx = it.hinge === 'right' ? x1 : x0, ox = it.hinge === 'right' ? x0 : x1;
+      c.save();
+      c.setLineDash([6, 5]); c.lineWidth = 1; c.strokeStyle = sh.edge; c.globalAlpha = 0.5;
+      c.beginPath();
+      const p1 = this.S(this.P(hx, y, z1)), p2 = this.S(this.P(ox, y, (z0 + z1) / 2)), p3 = this.S(this.P(hx, y, z0));
+      c.moveTo(...p1); c.lineTo(...p2); c.lineTo(...p3); c.stroke();
+      c.restore();
+    }
+    if (!it.handle) return;
+    let a, bpt;
+    if (it.handle === 'door') {
+      const len = Math.min(160, h * 0.4), hx = it.hinge === 'right' ? x0 + 35 : x1 - 35;
+      const zc = z0 + h / 2 > 1100 ? z0 + Math.min(h / 2, 80 + len / 2) : z1 - Math.min(h / 2, 80 + len / 2);
+      a = [hx, y, zc - len / 2]; bpt = [hx, y, zc + len / 2];
+    } else {
+      const len = Math.min(w * 0.5, w > 600 ? 192 : 128), zc = z1 - Math.min(h / 2, 45);
+      a = [x0 + w / 2 - len / 2, y, zc]; bpt = [x0 + w / 2 + len / 2, y, zc];
+    }
+    c.lineCap = 'round';
+    c.lineWidth = Math.max(2, 10 * this.scale);
+    c.strokeStyle = ghost ? 'rgba(160,160,160,.6)' : (luminance(it.color) > 0.5 ? '#3b3d42' : '#c9ccd1');
+    c.beginPath(); c.moveTo(...this.S(this.P(...a))); c.lineTo(...this.S(this.P(...bpt))); c.stroke();
+    c.lineCap = 'butt';
+  }
+
+  pill(x, y, text, opt = {}) {
+    const c = this.ctx;
+    c.font = `${opt.bold ? 600 : 500} ${opt.size || 11}px -apple-system,system-ui,sans-serif`;
+    const w = c.measureText(text).width + 10, h = (opt.size || 11) + 7;
+    c.fillStyle = opt.bg || 'rgba(20,20,22,.82)';
+    c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, h / 2); c.fill();
+    c.fillStyle = opt.fg || '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(text, x, y + 0.5);
+    return w;
+  }
+
+  drawLabels(st) {
+    for (const s of this.spaces) {
+      if (s.hidden) continue;
+      const pts = s.face.map(p => this.S(p));
+      const cx = pts.reduce((a, p) => a + p[0], 0) / 4, cy = pts.reduce((a, p) => a + p[1], 0) / 4;
+      const wpx = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), hpx = Math.abs(pts[3][1] - pts[0][1]);
+      if (wpx < 64 || hpx < 22) continue;
+      this.pill(cx, cy, s.label, { bg: s.nid === st.selNode ? '#0a84ff' : 'rgba(20,20,22,.7)' });
+    }
+  }
+
+  dimLine(p1, p2, text, side) {
+    const c = this.ctx;
+    const A = this.S(this.P(...p1)), B = this.S(this.P(...p2));
+    let dx = B[0] - A[0], dy = B[1] - A[1];
+    const len = Math.hypot(dx, dy);
+    if (len < 30) return;
+    let nx = -dy / len, ny = dx / len;
+    if (nx * side[0] + ny * side[1] < 0) { nx = -nx; ny = -ny; }
+    const off = 22;
+    const a = [A[0] + nx * off, A[1] + ny * off], b = [B[0] + nx * off, B[1] + ny * off];
+    c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(A[0] + nx * 6, A[1] + ny * 6); c.lineTo(a[0] + nx * 5, a[1] + ny * 5);
+    c.moveTo(B[0] + nx * 6, B[1] + ny * 6); c.lineTo(b[0] + nx * 5, b[1] + ny * 5);
+    c.moveTo(...a); c.lineTo(...b); c.stroke();
+    // marcas
+    c.fillStyle = 'rgba(255,255,255,.7)';
+    for (const p of [a, b]) { c.beginPath(); c.arc(p[0], p[1], 2, 0, 7); c.fill(); }
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    let ang = Math.atan2(dy, dx);
+    if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+    c.save(); c.translate(mx, my); c.rotate(ang);
+    this.pill(0, 0, text, { size: 11, bold: true, bg: 'rgba(0,0,0,.75)' });
+    c.restore();
+  }
+
+  drawDims(g) {
+    const [a, b] = this.ab, { ox, W, H, D } = g;
+    const fy = b < 0 ? 0 : D, sx = a > 0 ? ox + W : ox;
+    const cen = this.S(this.P(ox + W / 2, D / 2, H / 2));
+    const side = (p1, p2) => { const A = this.S(this.P(...p1)), B = this.S(this.P(...p2)); return [(A[0] + B[0]) / 2 - cen[0], (A[1] + B[1]) / 2 - cen[1]]; };
+    const wx = [[ox, fy, 0], [ox + W, fy, 0]];
+    this.dimLine(...wx, fmtmm(W), side(...wx));
+    const dy = [[sx, 0, 0], [sx, D, 0]];
+    this.dimLine(...dy, fmtmm(D), side(...dy));
+    // alto en la arista vertical más a la izquierda en pantalla
+    let best = null;
+    for (const x of [ox, ox + W]) for (const y of [0, D]) { const p = this.P(x, y, 0); if (!best || p[0] < best.p[0]) best = { x, y, p }; }
+    const hz = [[best.x, best.y, 0], [best.x, best.y, H]];
+    this.dimLine(...hz, fmtmm(H), [-1, 0]);
+    if (g.label) {
+      const top = this.S(this.P(ox + W / 2, D / 2, H));
+      this.pill(top[0], top[1] - 26, g.label, { size: 12, bold: true, bg: g.active ? '#0a84ff' : 'rgba(40,40,44,.9)' });
+    }
+  }
+
+  drawDrag(d) {
+    const [x, y] = d.at;
+    this.pill(x, y - 28, d.text, { size: 13, bold: true, bg: '#0a84ff' });
+  }
+}
+
+const fmtmm = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+
+// ===== drive.js =====
+// Guardado en Google Drive con el permiso mínimo (drive.file): la app solo ve los
+// archivos que ella misma crea, dentro de una carpeta propia.
+// Para activarlo hace falta un "ID de cliente OAuth" de Google Cloud (ver README).
+
+// Si quieres dejarlo fijo para todos, pega aquí tu ID de cliente:
+const DEFAULT_CLIENT_ID = '';
+
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const API = 'https://www.googleapis.com/drive/v3';
+const UP = 'https://www.googleapis.com/upload/drive/v3';
+const K_ID = 'muebles.drive.clientId', K_FOLDER = 'muebles.drive.folder';
+
+let token = null, tokenExp = 0, gisPromise = null, folderCache = null;
+
+const drive = {
+  get clientId() { return localStorage.getItem(K_ID) || DEFAULT_CLIENT_ID; },
+  set clientId(v) { v ? localStorage.setItem(K_ID, v.trim()) : localStorage.removeItem(K_ID); token = null; },
+  get folderName() { return localStorage.getItem(K_FOLDER) || 'Kit Muebles'; },
+  set folderName(v) { v ? localStorage.setItem(K_FOLDER, v.trim()) : localStorage.removeItem(K_FOLDER); folderCache = null; },
+  get configured() { return !!this.clientId; },
+  get connected() { return !!token && Date.now() < tokenExp - 60e3; },
+
+  // Carga la librería de Google con anticipación: el popup de permiso debe abrirse
+  // directo desde el toque del usuario o el navegador lo bloquea.
+  preload() {
+    if (!this.configured) return Promise.resolve();
+    if (window.google?.accounts?.oauth2) return Promise.resolve();
+    gisPromise ||= new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.onload = res;
+      s.onerror = () => { gisPromise = null; rej(new Error('No se pudo cargar Google (¿sin conexión?)')); };
+      document.head.append(s);
+    });
+    return gisPromise;
+  },
+
+  auth() {
+    if (this.connected) return Promise.resolve(token);
+    if (!this.configured) return Promise.reject(new Error('Falta configurar el ID de cliente de Google'));
+    const request = () => new Promise((res, rej) => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: this.clientId, scope: SCOPE,
+        callback: r => {
+          if (r.error) return rej(new Error(r.error_description || r.error));
+          token = r.access_token; tokenExp = Date.now() + (r.expires_in || 3600) * 1000; res(token);
+        },
+        error_callback: e => rej(new Error(e?.type === 'popup_closed' ? 'Se cerró la ventana de Google' : (e?.message || 'No se pudo conectar con Google'))),
+      });
+      client.requestAccessToken({ prompt: '' });
+    });
+    if (window.google?.accounts?.oauth2) return request();
+    return this.preload().then(request);
+  },
+
+  disconnect() {
+    if (token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token, () => {});
+    token = null; folderCache = null;
+  },
+
+  async api(url, opts = {}, retry = true) {
+    const tk = await this.auth();
+    const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + tk } });
+    if (r.status === 401 && retry) { token = null; return this.api(url, opts, false); }
+    if (!r.ok) {
+      let msg = r.status + '';
+      try { msg = (await r.json()).error?.message || msg; } catch {}
+      const e = new Error('Drive: ' + msg); e.status = r.status; throw e;
+    }
+    return r;
+  },
+
+  async folder() {
+    if (folderCache) return folderCache;
+    const name = this.folderName.replace(/'/g, "\\'");
+    const q = encodeURIComponent(`name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const r = await (await this.api(`${API}/files?q=${q}&fields=files(id,name)&spaces=drive`)).json();
+    if (r.files?.length) return (folderCache = r.files[0].id);
+    const c = await (await this.api(`${API}/files?fields=id`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: this.folderName, mimeType: 'application/vnd.google-apps.folder' }),
+    })).json();
+    return (folderCache = c.id);
+  },
+
+  async list() {
+    const f = await this.folder();
+    const q = encodeURIComponent(`'${f}' in parents and trashed=false`);
+    const r = await (await this.api(`${API}/files?q=${q}&orderBy=modifiedTime desc&pageSize=200&fields=files(id,name,modifiedTime,size)`)).json();
+    return r.files || [];
+  },
+
+  async open(id) {
+    const r = await this.api(`${API}/files/${id}?alt=media`);
+    return r.json();
+  },
+
+  async remove(id) {
+    await this.api(`${API}/files/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
+  },
+
+  // Crea o actualiza el archivo del proyecto. Devuelve el id del archivo en Drive.
+  async save(project) {
+    const name = (project.name || 'Proyecto').replace(/[\\/:*?"<>|]/g, '-') + '.muebles.json';
+    const data = JSON.stringify(project);
+    const b = 'kit' + Math.random().toString(36).slice(2);
+    const body = (meta) => `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${data}\r\n--${b}--`;
+    const headers = { 'Content-Type': `multipart/related; boundary=${b}` };
+    if (project.driveId) {
+      try {
+        const r = await (await this.api(`${UP}/files/${project.driveId}?uploadType=multipart&fields=id,trashed`, { method: 'PATCH', headers, body: body({ name }) })).json();
+        if (!r.trashed) return r.id;
+      } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; }
+    }
+    const parent = await this.folder();
+    const r = await (await this.api(`${UP}/files?uploadType=multipart&fields=id`, { method: 'POST', headers, body: body({ name, parents: [parent], mimeType: 'application/json' }) })).json();
+    return r.id;
+  },
+};
+
+// ===== ui.js =====
+// Pequeñas utilidades de interfaz sin dependencias.
+
+const $ = (s, el = document) => el.querySelector(s);
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const k in props || {}) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k === 'html') el.innerHTML = v;
+    else if (k in el && typeof v !== 'string') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
+  return el;
+}
+
+const ICONS = {
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  rotL: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  rotR: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  ghost: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4"/><path d="m2 2 20 20"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  ruler: '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
+  fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  all: '<rect x="2" y="6" width="6" height="12" rx="1"/><rect x="9" y="4" width="6" height="16" rx="1"/><rect x="16" y="8" width="6" height="10" rx="1"/>',
+  trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  down: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  up: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/>',
+  folder: '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
+  file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6"/>',
+  share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  up1: '<path d="m18 15-6-6-6 6"/>', down1: '<path d="m6 9 6 6 6-6"/>',
+  left1: '<path d="m15 18-6-6 6-6"/>', right1: '<path d="m9 18 6-6-6-6"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  shelf: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 9h16M4 15h16"/>',
+  divider: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18"/>',
+  drawers: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 9h16M4 15h16M10 6h4M10 12h4M10 18h4"/>',
+  rod: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M6 8h12"/><path d="M12 8v3l-3 3h6l-3-3"/>',
+  door: '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M15 11v2"/>',
+};
+
+function icon(name, size = 20) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('width', size); s.setAttribute('height', size);
+  s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+  s.innerHTML = ICONS[name] || '';
+  return s;
+}
+
+let toastTimer;
+function toast(msg, ms = 2600) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), ms);
+}
+
+// Ventana modal. content: nodo o función (close) => nodo
+function modal(title, content, { wide = false, onclose } = {}) {
+  const root = $('#modal');
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true;
+    root.classList.remove('on'); root.replaceChildren(); document.removeEventListener('keydown', esc);
+    onclose?.();
+  };
+  const esc = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', esc);
+  const box = h('div', { class: 'sheet' + (wide ? ' wide' : '') },
+    h('div', { class: 'sheet-h' }, h('b', {}, title), h('button', { class: 'ib', 'aria-label': 'Cerrar', onclick: close }, icon('x'))),
+    h('div', { class: 'sheet-b' }, typeof content === 'function' ? content(close) : content));
+  root.replaceChildren(h('div', { class: 'scrim', onclick: close }), box);
+  root.classList.add('on');
+  return close;
+}
+
+function confirmBox(text, okLabel = 'Eliminar') {
+  return new Promise(res => {
+    let ok = false;
+    modal('Confirmar', (c) => h('div', { class: 'col' },
+      h('p', { class: 'muted' }, text),
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn', onclick: c }, 'Cancelar'),
+        h('button', { class: 'btn danger', onclick: () => { ok = true; c(); } }, okLabel))), { onclose: () => res(ok) });
+  });
+}
+
+// Menú desplegable anclado a un botón
+function popMenu(anchor, items) {
+  const root = $('#menu');
+  const close = () => { root.classList.remove('on'); root.replaceChildren(); };
+  const list = h('div', { class: 'menu-list' }, items.map(it => it === '-' ? h('hr') :
+    h('button', { class: 'menu-it', disabled: it.disabled, onclick: () => { close(); it.run(); } }, icon(it.icon || 'file', 18), h('span', {}, it.label), it.hint ? h('small', {}, it.hint) : null)));
+  root.replaceChildren(h('div', { class: 'scrim clear', onclick: close }), list);
+  root.classList.add('on');
+  const r = anchor.getBoundingClientRect();
+  const w = 260;
+  list.style.top = (r.bottom + 6) + 'px';
+  list.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+}
+
+// ---------- controles de formulario ----------
+const parseNum = s => parseFloat(String(s).replace(',', '.'));
+const fmtIn = v => v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ',');
+
+function num(value, onset, { min = 0, max = 100000, suffix = 'mm', placeholder } = {}) {
+  const inp = h('input', {
+    type: 'text', inputmode: 'decimal', value: fmtIn(value), placeholder: placeholder || '', enterkeyhint: 'done',
+    onfocus: () => inp.select(),
+    onkeydown: e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = fmtIn(value); inp.blur(); } },
+    onchange: () => {
+      const v = parseNum(inp.value);
+      if (!isFinite(v)) { inp.value = fmtIn(value); return; }
+      const c = Math.max(min, Math.min(max, v));
+      inp.value = fmtIn(c);
+      onset(c);
+    },
+  });
+  return h('span', { class: 'num' }, inp, suffix ? h('i', {}, suffix) : null);
+}
+
+function text(value, onset, opts = {}) {
+  const inp = h('input', { type: 'text', value: value || '', placeholder: opts.placeholder || '', onkeydown: e => { if (e.key === 'Enter') inp.blur(); }, onchange: () => onset(inp.value.trim()) });
+  return inp;
+}
+
+function seg(options, value, onset) {
+  return h('div', { class: 'seg' }, options.map(([v, label, ic]) =>
+    h('button', { class: v === value ? 'on' : '', type: 'button', onclick: () => { if (v !== value) onset(v); } }, ic ? icon(ic, 16) : null, label)));
+}
+
+function select(options, value, onset) {
+  const s = h('select', { onchange: () => onset(s.value) }, options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
+  return s;
+}
+
+function toggle(checked, onset) {
+  return h('label', { class: 'sw' }, h('input', { type: 'checkbox', checked, onchange: e => onset(e.target.checked) }), h('span'));
+}
+
+function stepper(value, onset, min = 1, max = 30) {
+  return h('div', { class: 'step' },
+    h('button', { type: 'button', disabled: value <= min, onclick: () => onset(Math.max(min, value - 1)), 'aria-label': 'Menos' }, icon('minus', 16)),
+    h('b', {}, value),
+    h('button', { type: 'button', disabled: value >= max, onclick: () => onset(Math.min(max, value + 1)), 'aria-label': 'Más' }, icon('plus', 16)));
+}
+
+const row = (label, ...ctrl) => h('div', { class: 'row' }, h('span', { class: 'lbl' }, label), h('div', { class: 'ctl' }, ...ctrl));
+const section = (title, ...kids) => h('section', { class: 'sec' }, title ? h('h3', {}, title) : null, ...kids);
+
+function download(name, data, type = 'application/json') {
+  const blob = data instanceof Blob ? data : new Blob([data], { type });
+  const a = h('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+// ===== main.js =====
+// ---------- estado ----------
+const LS_INDEX = 'muebles.index', LS_LAST = 'muebles.last', LS_VIEW = 'muebles.view', LS_AUTO = 'muebles.drive.auto';
+const LS_P = id => 'muebles.p.' + id;
+
+let P = null;                  // proyecto abierto
+let builds = new Map();        // mid → resultado de buildMueble
+let sel = null;                // { mid, nid?, pid? }
+let hover = null;
+let tab = 'design';
+let addCount = 1;
+let drawerCount = 3;
+const view = Object.assign({ vi: 0, fronts: 'closed', dims: true, all: false }, safeJSON(localStorage.getItem(LS_VIEW)) || {});
+let hist = [], hi = -1;
+let nestCache = null;
+
+const iso = new Iso($('#cv'));
+
+function safeJSON(s) { try { return JSON.parse(s); } catch { return null; } }
+const curM = () => P.furniture.find(m => m.id === P.active) || null;
+const mueble = id => P.furniture.find(m => m.id === id);
+const mat = id => matById(P, id);
+
+// ---------- guardar ----------
+let saveTimer = null, driveTimer = null;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveLocal, 300);
+  if (drive.connected && localStorage.getItem(LS_AUTO) === '1' && P.driveId) {
+    clearTimeout(driveTimer);
+    setSync('pending');
+    driveTimer = setTimeout(() => saveDrive(true), 4000);
+  }
+}
+function saveLocal() {
+  try {
+    localStorage.setItem(LS_P(P.id), JSON.stringify(P));
+    const idx = (safeJSON(localStorage.getItem(LS_INDEX)) || []).filter(x => x.id !== P.id);
+    idx.unshift({ id: P.id, name: P.name, updated: P.updated, n: P.furniture.length });
+    localStorage.setItem(LS_INDEX, JSON.stringify(idx));
+    localStorage.setItem(LS_LAST, P.id);
+  } catch (e) { toast('No se pudo guardar en este dispositivo: ' + e.message); }
+}
+function saveView() { localStorage.setItem(LS_VIEW, JSON.stringify({ vi: view.vi, fronts: view.fronts, dims: view.dims, all: view.all })); }
+
+function setSync(state) {
+  const el = $('#sync');
+  el.className = 'sync ' + (state || '');
+  el.title = { ok: 'Guardado en Drive', pending: 'Cambios sin subir a Drive', err: 'Error al guardar en Drive', busy: 'Guardando en Drive…' }[state] || '';
+  el.replaceChildren(state ? icon('cloud', 16) : '');
+}
+
+// ---------- historial ----------
+function snapshot() {
+  const s = JSON.stringify(P);
+  if (hist[hi] === s) return;
+  hist = hist.slice(0, hi + 1);
+  hist.push(s);
+  if (hist.length > 100) hist.shift();
+  hi = hist.length - 1;
+  updateUndo();
+}
+function commit() {
+  P.updated = Date.now();
+  nestCache = null;
+  snapshot();
+  scheduleSave();
+  refresh();
+}
+function restore(i) {
+  hi = i;
+  P = JSON.parse(hist[hi]);
+  nestCache = null;
+  if (sel && !mueble(sel.mid)) sel = null;
+  if (sel?.nid && !find(mueble(sel.mid).root, sel.nid)) sel = { mid: sel.mid };
+  scheduleSave();
+  refresh();
+  updateUndo();
+}
+const undo = () => { if (hi > 0) restore(hi - 1); };
+const redo = () => { if (hi < hist.length - 1) restore(hi + 1); };
+function updateUndo() {
+  $('#undo').disabled = hi <= 0;
+  $('#redo').disabled = hi >= hist.length - 1;
+}
+
+function openProject(p, { fresh = true } = {}) {
+  P = normalize(p);
+  sel = null; hover = null; nestCache = null;
+  hist = []; hi = -1; snapshot();
+  saveLocal();
+  $('#pname').value = P.name;
+  setSync(P.driveId && drive.connected ? 'ok' : null);
+  refresh();
+  if (fresh) requestAnimationFrame(() => { iso.fit(); draw(); });
+}
+
+// ---------- escena ----------
+function rebuild() {
+  builds = new Map();
+  for (const m of P.furniture) builds.set(m.id, buildMueble(m, P));
+  const list = view.all ? P.furniture : P.furniture.filter(m => m.id === P.active);
+  const items = [], spaces = [], groups = [];
+  let ox = 0;
+  for (const m of list) {
+    const b = builds.get(m.id);
+    const covered = new Set();
+    walk(m.root, (n, parent) => { if (n.front || (parent && covered.has(parent.id))) covered.add(n.id); });
+    for (const p of b.pieces) {
+      const bx = p.box;
+      items.push({ ...p, box: [bx[0] + ox, bx[1], bx[2], bx[3] + ox, bx[4], bx[5]], color: p.color || mat(p.mat).color });
+    }
+    for (const s of b.spaces) {
+      const bx = s.box;
+      spaces.push({ ...s, box: { ...bx, x0: bx.x0 + ox, x1: bx.x1 + ox }, covered: covered.has(s.nid),
+        label: `${fmt(bx.x1 - bx.x0)} × ${fmt(bx.z1 - bx.z0)}` });
+    }
+    groups.push({ mid: m.id, ox, W: m.W, H: m.H, D: m.D, label: view.all ? m.name + (m.qty > 1 ? ` ×${m.qty}` : '') : null, active: m.id === P.active });
+    ox += m.W + 450;
+  }
+  iso.setScene(items, spaces, groups);
+}
+
+function offsetOf(mid) { return iso.groups.find(g => g.mid === mid)?.ox ?? 0; }
+
+function viewState(extra = {}) {
+  const st = {
+    fronts: view.fronts, dims: view.dims, labels: view.dims,
+    selPiece: sel?.pid || null, selNode: !sel?.pid ? sel?.nid || null : null,
+    hoverPiece: hover?.piece?.id || null, hoverSpaceObj: hover?.space || null,
+    ...extra,
+  };
+  // espacio seleccionado (también nodos divididos): cara frontal de su caja
+  if (sel?.nid && !sel.pid) {
+    const L = builds.get(sel.mid)?.layout.get(sel.nid);
+    if (L) {
+      const ox = offsetOf(sel.mid), [, b] = iso.ab;
+      const bx = L.box, yf = b > 0 ? bx.y1 : bx.y0;
+      st.selSpaceObj = { face: [iso.P(bx.x0 + ox, yf, bx.z0), iso.P(bx.x1 + ox, yf, bx.z0), iso.P(bx.x1 + ox, yf, bx.z1), iso.P(bx.x0 + ox, yf, bx.z1)] };
+    }
+  }
+  return st;
+}
+
+let raf = 0, dragState = null;
+function draw() {
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(() => {
+    for (const s of iso.spaces) s.hidden = s.covered && view.fronts === 'closed';
+    iso.draw(viewState({ drag: dragState }));
+  });
+}
+
+function refresh() {
+  rebuild();
+  draw();
+  renderChips();
+  renderViewbar();
+  if (tab === 'design') renderPanel();
+  if (tab === 'materials') renderMaterials();
+  if (tab === 'cuts') renderCuts();
+  if (tab === 'list') renderList();
+  $('#empty').hidden = P.furniture.length > 0;
+}
+
+// ---------- canvas: tocar, arrastrar, zoom ----------
+const cv = $('#cv');
+const pts = new Map();
+let g = null;
+
+function local(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  const p = local(e);
+  pts.set(e.pointerId, p);
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    g = { type: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]), s0: iso.scale, m0: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], px: iso.panX, py: iso.panY };
+    dragState = null;
+    return;
+  }
+  const hit = iso.pick(p[0], p[1], viewState(), e.pointerType !== 'mouse');
+  g = { type: 'press', x0: p[0], y0: p[1], hit, moved: false, px: iso.panX, py: iso.panY };
+  const pc = hit?.piece;
+  if (pc && (pc.role === 'shelf' || pc.role === 'divider')) g.sep = prepSepDrag(pc);
+});
+
+cv.addEventListener('pointermove', e => {
+  const p = local(e);
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, p);
+  if (!g) {
+    if (e.pointerType === 'mouse') {
+      const hit = iso.pick(p[0], p[1], viewState());
+      const key = hit ? (hit.piece?.id || 's' + hit.space?.nid) : null;
+      if (key !== (hover ? (hover.piece?.id || 's' + hover.space?.nid) : null)) {
+        hover = hit; draw();
+        cv.style.cursor = hit?.piece && (hit.piece.role === 'shelf' || hit.piece.role === 'divider') ? (hit.piece.role === 'shelf' ? 'ns-resize' : 'ew-resize') : hit ? 'pointer' : 'grab';
+      }
+    }
+    return;
+  }
+  if (g.type === 'pinch' && pts.size >= 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    iso.scale = g.s0; iso.panX = g.px + (m[0] - g.m0[0]); iso.panY = g.py + (m[1] - g.m0[1]);
+    iso.zoomAt(m[0], m[1], d / g.d0);
+    draw();
+    return;
+  }
+  if (g.type !== 'press') return;
+  const dx = p[0] - g.x0, dy = p[1] - g.y0;
+  if (!g.moved && Math.hypot(dx, dy) > (e.pointerType === 'mouse' ? 3 : 8)) g.moved = true;
+  if (!g.moved) return;
+  if (g.sep) { dragSep(g.sep, dx, dy, p); return; }
+  iso.panX = g.px + dx; iso.panY = g.py + dy;
+  cv.style.cursor = 'grabbing';
+  draw();
+});
+
+function endPointer(e) {
+  pts.delete(e.pointerId);
+  if (!g) return;
+  if (g.type === 'press') {
+    if (g.sep && g.moved) { dragState = null; commit(); }
+    else if (!g.moved) choose(g.hit);
+    else draw();
+  }
+  if (pts.size === 0) g = null;
+  else if (g.type === 'pinch') g = null;
+  cv.style.cursor = '';
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); g = null; dragState = null; draw(); });
+cv.addEventListener('pointerleave', () => { if (hover && !g) { hover = null; draw(); } });
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const [x, y] = local(e);
+  // rueda o pellizco del trackpad (ctrlKey): zoom hacia el cursor
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  iso.zoomAt(x, y, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+  draw();
+}, { passive: false });
+cv.addEventListener('dblclick', () => { iso.fit(); draw(); });
+
+function choose(hit) {
+  if (!hit) { sel = null; }
+  else if (hit.piece) { const p = hit.piece; sel = { mid: p.mid, pid: p.id, nid: p.nid || null }; }
+  else if (hit.space) sel = { mid: hit.space.mid, nid: hit.space.nid };
+  if (sel && sel.mid !== P.active) { P.active = sel.mid; rebuild(); renderChips(); }
+  draw();
+  if (tab === 'design') renderPanel();
+  if (sel && innerWidth < 820) $('#panel').scrollTop = 0;
+}
+
+function prepSepDrag(pc) {
+  const m = mueble(pc.mid), f = find(m.root, pc.nid);
+  if (!f) return null;
+  const L = builds.get(m.id).layout.get(pc.nid);
+  if (!L?.sizes) return null;
+  const i = pc.sepIndex;
+  return { mid: m.id, nid: pc.nid, i, axis: L.axis, a0: L.sizes[i], b0: L.sizes[i + 1], dir: iso.axisDir(L.axis), pid: pc.id };
+}
+
+function dragSep(d, dx, dy, at) {
+  const m = mueble(d.mid), n = find(m.root, d.nid)?.node;
+  if (!n) return;
+  const dd = (dx * d.dir[0] + dy * d.dir[1]) / (d.dir[0] ** 2 + d.dir[1] ** 2);
+  const sgn = d.axis === 'z' ? -1 : 1;
+  const snap = Math.max(0.5, +P.settings.snap || 1), min = 20, tot = d.a0 + d.b0;
+  let a = Math.round((d.a0 + sgn * dd) / snap) * snap;
+  a = Math.max(min, Math.min(tot - min, a));
+  const b = tot - a;
+  n.children[d.i].size = a;
+  n.children[d.i + 1].size = b;
+  sel = { mid: d.mid, pid: d.pid, nid: d.nid };
+  dragState = { at, text: d.axis === 'z' ? `↑ ${fmt(a)}   ↓ ${fmt(b)}` : `${fmt(a)}  |  ${fmt(b)}` };
+  rebuild();
+  draw();
+}
+
+new ResizeObserver(() => { if (iso.resize()) { iso.fit(); draw(); } }).observe(cv);
+
+// ---------- barra de vista ----------
+function renderViewbar() {
+  const vb = $('#viewbar');
+  const fr = { closed: ['eye', 'Frentes'], ghost: ['ghost', 'Transparentes'], hidden: ['eyeOff', 'Sin frentes'] }[view.fronts];
+  vb.replaceChildren(
+    h('button', { class: 'ib', title: 'Girar (R)', 'aria-label': 'Girar a la izquierda', onclick: () => rotate(-1) }, icon('rotL')),
+    h('span', { class: 'vname' }, VIEW_NAMES[view.vi]),
+    h('button', { class: 'ib', title: 'Girar (R)', 'aria-label': 'Girar a la derecha', onclick: () => rotate(1) }, icon('rotR')),
+    h('i', { class: 'vsep' }),
+    h('button', { class: 'ib tx', title: 'Frentes: cerrados, transparentes u ocultos (F)', onclick: cycleFronts }, icon(fr[0]), h('span', {}, fr[1])),
+    h('button', { class: 'ib' + (view.dims ? ' on' : ''), title: 'Cotas', 'aria-label': 'Cotas', onclick: () => { view.dims = !view.dims; saveView(); renderViewbar(); draw(); } }, icon('ruler')),
+    h('button', { class: 'ib' + (view.all ? ' on' : ''), title: 'Ver todos los muebles', 'aria-label': 'Ver todos', onclick: () => { view.all = !view.all; saveView(); rebuild(); renderViewbar(); iso.fit(); draw(); } }, icon('all')),
+    h('button', { class: 'ib', title: 'Encuadrar', 'aria-label': 'Encuadrar', onclick: () => { iso.fit(); draw(); } }, icon('fit')),
+  );
+}
+function rotate(d) { view.vi = (view.vi + d + 4) % 4; iso.vi = view.vi; saveView(); iso.prepare(); iso.fit(); renderViewbar(); draw(); }
+function cycleFronts() { view.fronts = { closed: 'ghost', ghost: 'hidden', hidden: 'closed' }[view.fronts]; saveView(); renderViewbar(); draw(); }
+
+// ---------- muebles (fichas arriba del canvas) ----------
+function renderChips() {
+  const el = $('#chips');
+  el.replaceChildren(
+    ...P.furniture.map((m, i) => h('button', { class: 'chip' + (m.id === P.active ? ' on' : ''), onclick: () => selectMueble(m.id) },
+      h('b', {}, code(i)), h('span', {}, m.name), m.qty > 1 ? h('em', {}, '×' + m.qty) : null)),
+    h('button', { class: 'chip add', onclick: newMuebleDialog }, icon('plus', 16), h('span', {}, 'Mueble')),
+  );
+}
+function selectMueble(id) {
+  P.active = id; sel = { mid: id };
+  rebuild();
+  if (!view.all) iso.fit();
+  draw(); renderChips(); renderPanel();
+  saveLocal();
+}
+
+function newMuebleDialog() {
+  let tpl = TEMPLATES[1];
+  const dims = { W: tpl.W, H: tpl.H, D: tpl.D };
+  let name = '';
+  modal('Nuevo mueble', (close) => {
+    const wrap = h('div', { class: 'col' });
+    const paint = () => {
+      wrap.replaceChildren(
+        h('div', { class: 'tpls' }, TEMPLATES.map(t => h('button', { class: 'tpl' + (t === tpl ? ' on' : ''), onclick: () => { tpl = t; Object.assign(dims, { W: t.W, H: t.H, D: t.D }); paint(); } },
+          tplIcon(t.id), h('b', {}, t.name), h('small', {}, t.desc)))),
+        h('h4', {}, 'Volumen exterior'),
+        h('div', { class: 'dims3' },
+          h('label', {}, h('span', {}, 'Ancho'), num(dims.W, v => { dims.W = v; }, { min: 100, max: 6000 })),
+          h('label', {}, h('span', {}, 'Alto'), num(dims.H, v => { dims.H = v; }, { min: 100, max: 3500 })),
+          h('label', {}, h('span', {}, 'Prof.'), num(dims.D, v => { dims.D = v; }, { min: 60, max: 1500 }))),
+        h('label', { class: 'stack' }, h('span', {}, 'Nombre'), text(name || tpl.name, v => { name = v; })),
+        h('p', { class: 'muted small' }, 'Las medidas exteriores no cambian al agregar piezas: todo se descuenta hacia dentro.'),
+        h('div', { class: 'btns' },
+          h('button', { class: 'btn', onclick: close }, 'Cancelar'),
+          h('button', { class: 'btn primary', onclick: () => {
+            document.activeElement?.blur?.();
+            setTimeout(() => {
+              const m = newMueble(P, { template: tpl.id, ...dims, name: name || tpl.name });
+              P.furniture.push(m); P.active = m.id; sel = { mid: m.id };
+              close(); commit(); iso.fit(); draw();
+            }, 0);
+          } }, 'Crear mueble')));
+    };
+    paint();
+    return wrap;
+  }, { wide: true });
+}
+
+function tplIcon(id) {
+  const ic = { vacio: 'door', librero: 'shelf', bajo: 'drawers', alacena: 'door', cajonera: 'drawers', velador: 'drawers', closet: 'rod', rack: 'divider' }[id] || 'door';
+  return h('span', { class: 'tpl-ic' }, icon(ic, 26));
+}
+
+// ---------- panel lateral ----------
+function nodeName(n, parent) {
+  if (!parent) return 'Interior';
+  if (n.split === 'h') return n.sepVirtual ? 'Cajonera' : 'Repisas';
+  if (n.split === 'v') return 'Divisiones';
+  if (n.front?.type === 'drawer') return 'Cajón';
+  if (n.front?.type === 'door') return 'Con puerta';
+  if (n.rod) return 'Colgador';
+  return 'Espacio';
+}
+
+function renderPanel() {
+  const el = $('#panel');
+  const keep = el.scrollTop;
+  el.replaceChildren();
+  const m = curM();
+  if (!m) { el.append(h('div', { class: 'empty-panel' }, h('p', {}, 'Todavía no hay muebles en este proyecto.'), h('button', { class: 'btn primary', onclick: newMuebleDialog }, 'Crear mueble'))); return; }
+  const b = builds.get(m.id);
+  const s = sel && sel.mid === m.id ? sel : null;
+  const piece = s?.pid ? b.pieces.find(p => p.id === s.pid) : null;
+  const nid = piece ? piece.nid : s?.nid;
+  const f = nid ? find(m.root, nid) : null;
+
+  // migas
+  const crumbs = h('nav', { class: 'crumbs' }, h('button', { class: !f && !piece ? 'on' : '', onclick: () => { sel = { mid: m.id }; draw(); renderPanel(); } }, m.name));
+  if (f) f.path.forEach((n, i) => {
+    crumbs.append(h('i', {}, '›'), h('button', { class: i === f.path.length - 1 && !piece ? 'on' : '', onclick: () => { sel = { mid: m.id, nid: n.id }; draw(); renderPanel(); } }, nodeName(n, f.path[i - 1])));
+  });
+  if (piece) crumbs.append(h('i', {}, '›'), h('button', { class: 'on' }, piece.name));
+  el.append(crumbs);
+
+  if (piece) el.append(pieceCard(piece, m));
+  if (!f) el.append(...muebleSections(m, b));
+  else if (piece && (piece.role === 'shelf' || piece.role === 'divider')) el.append(...splitSections(m, f.node, piece.sepIndex), ...frontSections(m, f));
+  else el.append(...nodeSections(m, f, b));
+  if (b.warnings.length) el.append(section('Avisos', h('ul', { class: 'warn' }, [...new Set(b.warnings)].map(w => h('li', {}, w)))));
+  el.scrollTop = keep;
+}
+
+function pieceCard(p, m) {
+  if (p.kind === 'hw') return h('div', { class: 'card' }, h('b', {}, p.name), h('small', {}, 'Herraje, no va en la lista de corte'));
+  const r = cutList(P, builds).find(x => x.pid === p.id);
+  const mt = mat(p.mat);
+  return h('div', { class: 'card' },
+    h('div', { class: 'card-h' }, h('span', { class: 'sw-c', style: `background:${mt.color}` }), h('b', {}, p.name), h('em', {}, p.code)),
+    h('div', { class: 'big' }, `${fmt(r.L)} × ${fmt(r.A)}`, h('small', {}, ` × ${fmt(r.E)} mm`)),
+    h('small', { class: 'muted' }, mt.name + (r.bL || r.bA ? ` · tapacanto ${bandTxt(r)}` : '') + (m.qty > 1 ? ` · ×${m.qty}` : '')));
+}
+const bandTxt = r => [r.bL ? `${r.bL} largo${r.bL > 1 ? 's' : ''}` : '', r.bA ? `${r.bA} ancho${r.bA > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ');
+
+const matOptions = (filter) => P.materials.filter(filter || (() => true)).map(x => [x.id, `${x.name} · ${fmt(x.t)} mm`]);
+function setC(m, k, v) { m.carcass[k] = v; commit(); }
+
+function muebleSections(m, b) {
+  const c = m.carcass, t = mat(c.mat).t;
+  const out = [];
+  out.push(section('Mueble',
+    row('Nombre', text(m.name, v => { m.name = v || 'Mueble'; commit(); })),
+    row('Cantidad', stepper(m.qty, v => { m.qty = v; commit(); }, 1, 99)),
+  ));
+  out.push(section('Volumen exterior',
+    h('div', { class: 'dims3' },
+      h('label', {}, h('span', {}, 'Ancho'), num(m.W, v => { m.W = v; commit(); }, { min: 2 * t + 20, max: 6000 })),
+      h('label', {}, h('span', {}, 'Alto'), num(m.H, v => { m.H = v; commit(); }, { min: 2 * t + 20 + (+c.plinth || 0), max: 3500 })),
+      h('label', {}, h('span', {}, 'Prof.'), num(m.D, v => { m.D = v; commit(); }, { min: 60, max: 1500 }))),
+    h('p', { class: 'muted small' }, 'Medida final del mueble. Repisas, frentes y fondo se descuentan hacia dentro.'),
+  ));
+  out.push(section('Estructura',
+    row('Material', select(matOptions(x => x.t >= 9), c.mat, v => setC(m, 'mat', v))),
+    seg([['sides', 'Laterales enteros'], ['top', 'Techo y piso enteros']], c.build, v => setC(m, 'build', v)),
+    row('Techo', toggle(c.top, v => setC(m, 'top', v))),
+    row('Piso', toggle(c.bottom, v => setC(m, 'bottom', v))),
+    row('Zócalo (alto)', num(c.plinth, v => setC(m, 'plinth', v), { max: 400 })),
+    +c.plinth > 0 ? row('Retranqueo zócalo', num(c.plinthSetback, v => setC(m, 'plinthSetback', v), { max: 200 })) : null,
+  ));
+  out.push(section('Fondo',
+    seg([['overlay', 'Clavado'], ['inset', 'Embutido'], ['none', 'Sin fondo']], c.back, v => setC(m, 'back', v)),
+    c.back !== 'none' ? row('Material', select(matOptions(), c.backMat, v => setC(m, 'backMat', v))) : null,
+    c.back === 'inset' ? row('Retranqueo', num(c.backInset, v => setC(m, 'backInset', v), { max: 200 })) : null,
+    c.back === 'inset' ? row('Ranura (por lado)', num(c.groove, v => setC(m, 'groove', v), { max: 20 })) : null,
+  ));
+  out.push(section('Frentes y cajones',
+    seg([['overlay', 'Sobrepuestos'], ['inset', 'Embutidos']], c.fronts, v => setC(m, 'fronts', v)),
+    row('Material frentes', select(matOptions(x => x.t >= 9), c.frontMat, v => setC(m, 'frontMat', v))),
+    row('Caja de cajón', select(matOptions(x => x.t >= 9), c.drawerMat, v => setC(m, 'drawerMat', v))),
+    row('Fondo de cajón', select(matOptions(), c.drawerBottomMat, v => setC(m, 'drawerBottomMat', v))),
+    h('p', { class: 'muted small' }, c.fronts === 'overlay' ? 'Los frentes tapan los cantos y la caja retrocede su espesor para no salirse del volumen.' : 'Los frentes quedan dentro del vano, a ras con la estructura.'),
+  ));
+  out.push(section(null, h('button', { class: 'btn wide primary', onclick: () => { sel = { mid: m.id, nid: m.root.id }; draw(); renderPanel(); } }, 'Editar el interior →')));
+  const panels = b.pieces.filter(p => p.kind !== 'hw');
+  const area = panels.reduce((a, p) => { const d = [p.box[3] - p.box[0], p.box[4] - p.box[1], p.box[5] - p.box[2]]; d.sort((x, y) => x - y); return a + d[1] * d[2]; }, 0) / 1e6;
+  out.push(section('Resumen', h('p', { class: 'muted' }, `${panels.length} piezas · ${area.toFixed(2).replace('.', ',')} m² de tablero${m.qty > 1 ? ` (por unidad)` : ''}`),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn', onclick: () => duplicateMueble(m) }, icon('copy', 16), 'Duplicar'),
+      h('button', { class: 'btn danger', onclick: () => deleteMueble(m) }, icon('trash', 16), 'Eliminar'))));
+  return out;
+}
+
+function duplicateMueble(m) {
+  const c = JSON.parse(JSON.stringify(m));
+  c.id = uid(); c.name = m.name + ' (copia)'; c.root = cloneTree(m.root);
+  P.furniture.splice(P.furniture.indexOf(m) + 1, 0, c);
+  P.active = c.id; sel = { mid: c.id };
+  commit(); iso.fit(); draw();
+}
+async function deleteMueble(m) {
+  if (!await confirmBox(`¿Eliminar "${m.name}"?`)) return;
+  const i = P.furniture.indexOf(m);
+  P.furniture.splice(i, 1);
+  P.active = P.furniture[Math.max(0, i - 1)]?.id || null;
+  sel = P.active ? { mid: P.active } : null;
+  commit(); iso.fit(); draw();
+}
+
+function nodeSections(m, f, b) {
+  const { node: n, parent, index } = f;
+  const L = b.layout.get(n.id), bx = L.inner;
+  const out = [];
+  const dims = `${fmt(bx.x1 - bx.x0)} × ${fmt(bx.z1 - bx.z0)} × ${fmt(bx.y1 - bx.y0)} mm`;
+  out.push(h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('b', {}, nodeName(n, parent)), h('em', {}, 'ancho × alto × prof.')), h('div', { class: 'big' }, dims)));
+
+  if (parent) out.push(sizeSection(m, n, parent, index, b));
+
+  if (!n.split) {
+    const busy = n.front?.type === 'drawer';
+    out.push(section('Agregar',
+      h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Cantidad'), h('div', { class: 'ctl' }, stepper(addCount, v => { addCount = v; renderPanel(); }, 1, 12))),
+      h('div', { class: 'acts' },
+        actBtn('shelf', addCount > 1 ? `${addCount} repisas` : 'Repisa', () => { splitNode(n, 'h', addCount); sel = { mid: m.id, nid: n.id }; commit(); }, busy),
+        actBtn('divider', addCount > 1 ? `${addCount} divisiones` : 'División', () => { splitNode(n, 'v', addCount); sel = { mid: m.id, nid: n.id }; commit(); }, busy),
+      ),
+      h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Cajones'), h('div', { class: 'ctl' }, stepper(drawerCount, v => { drawerCount = v; renderPanel(); }, 1, 10))),
+      h('div', { class: 'acts' },
+        actBtn('drawers', drawerCount > 1 ? `${drawerCount} cajones` : '1 cajón', () => {
+          if (hasFrontAbove(f)) return toast('Este espacio está detrás de una puerta: quítala primero');
+          makeDrawers(n, drawerCount); sel = { mid: m.id, nid: n.id }; commit();
+        }),
+        actBtn('rod', n.rod ? 'Quitar barra' : 'Barra de colgar', () => { n.rod = !n.rod; commit(); }, busy),
+      ),
+      (n.rod || busy) ? h('button', { class: 'btn wide', onclick: () => { clearNode(n); commit(); } }, 'Vaciar espacio') : null,
+    ));
+  } else {
+    out.push(...splitSections(m, n, null));
+  }
+  out.push(...frontSections(m, f));
+  return out;
+}
+
+function actBtn(ic, label, run, disabled) {
+  return h('button', { class: 'act', disabled, onclick: run }, icon(ic, 22), h('span', {}, label));
+}
+
+function sizeSection(m, n, parent, index, b) {
+  const PL = b.layout.get(parent.id);
+  const cur = PL.sizes ? PL.sizes[index] : 0;
+  const isH = parent.split === 'h';
+  const k = parent.children.length;
+  const move = d => { const j = index + d; [parent.children[index], parent.children[j]] = [parent.children[j], parent.children[index]]; commit(); };
+  return section(isH ? 'Alto del espacio' : 'Ancho del espacio',
+    h('div', { class: 'row' }, h('span', { class: 'lbl' }, n.size == null ? 'Automático' : 'Fijo'),
+      h('div', { class: 'ctl' }, num(cur, v => { n.size = v; commit(); }, { min: 10, max: 6000 }),
+        h('button', { class: 'pill' + (n.size == null ? ' on' : ''), onclick: () => { n.size = n.size == null ? Math.round(cur) : null; commit(); } }, 'Auto'))),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn', disabled: index === 0, onclick: () => move(-1) }, icon(isH ? 'up1' : 'left1', 16), isH ? 'Subir' : 'Izquierda'),
+      h('button', { class: 'btn', disabled: index === k - 1, onclick: () => move(1) }, icon(isH ? 'down1' : 'right1', 16), isH ? 'Bajar' : 'Derecha'),
+      h('button', { class: 'btn danger', title: 'Quitar este espacio y la pieza que lo separa', onclick: () => { removeChild(parent, index); sel = { mid: m.id, nid: parent.id }; commit(); } }, icon('trash', 16))),
+  );
+}
+
+function splitSections(m, n, sepIndex) {
+  const b = builds.get(m.id), L = b.layout.get(n.id);
+  const virt = n.sepVirtual, isH = n.split === 'h';
+  const title = virt ? 'Cajonera' : isH ? 'Repisas' : 'Divisiones';
+  const unit = virt ? 'Cajón' : 'Espacio';
+  const sizes = L.sizes || [];
+  const out = [];
+  out.push(section(title,
+    row(virt ? 'Cajones' : 'Espacios', stepper(n.children.length, v => { setChildCount(n, v); commit(); }, 1, 30)),
+    !virt ? row('Material', select(matOptions(x => x.t >= 9), n.sepMat || m.carcass.mat, v => { n.sepMat = v === m.carcass.mat ? null : v; commit(); })) : null,
+    !virt ? row('Retranqueo delantero', num(n.sepSetback, v => { n.sepSetback = v; commit(); }, { max: 300 })) : null,
+    h('div', { class: 'sizes' }, n.children.map((ch, i) => h('div', { class: 'row' },
+      h('button', { class: 'lbl link', onclick: () => { sel = { mid: m.id, nid: ch.id }; draw(); renderPanel(); } }, `${unit} ${i + 1}${isH && i === 0 ? ' (arriba)' : ''}`),
+      h('div', { class: 'ctl' }, num(sizes[i], v => { ch.size = v; commit(); }, { min: 10, max: 6000 }),
+        h('button', { class: 'pill' + (ch.size == null ? ' on' : ''), onclick: () => { ch.size = ch.size == null ? Math.round(sizes[i]) : null; commit(); } }, 'Auto'))))),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn', onclick: () => { n.children.forEach(c => { c.size = null; }); commit(); } }, 'Igualar'),
+      sepIndex != null ? h('button', { class: 'btn', onclick: () => { removeSeparator(n, sepIndex, L.sep); sel = { mid: m.id, nid: n.id }; commit(); } }, isH ? 'Quitar esta repisa' : 'Quitar esta división') : null,
+      h('button', { class: 'btn danger', onclick: () => { clearNode(n); sel = { mid: m.id, nid: n.id }; commit(); } }, 'Quitar todo')),
+    !virt ? h('p', { class: 'muted small' }, `Arrastra ${isH ? 'una repisa' : 'una división'} en el dibujo para moverla.`) : null,
+  ));
+  return out;
+}
+
+function hasFrontAbove(f) { return f.path.slice(0, -1).some(x => x.front); }
+function hasFrontBelow(n) { let r = false; n.children.forEach(c => walk(c, x => { if (x.front) r = true; })); return r; }
+
+function frontSections(m, f) {
+  const n = f.node;
+  const fr = n.front;
+  const type = fr?.type || 'none';
+  const opts = [['none', 'Sin frente'], ['door', 'Puerta']];
+  if (!n.split) opts.push(['drawer', 'Cajón']);
+  const setType = v => {
+    if (v !== 'none' && hasFrontAbove(f)) return toast('Ya hay un frente que cubre este espacio');
+    if (v !== 'none' && hasFrontBelow(n)) return toast('Hay frentes dentro de este espacio: quítalos primero');
+    if (v === 'none') n.front = null;
+    else if (v === 'door') { const w = builds.get(m.id).layout.get(n.id).box; n.front = door(w.x1 - w.x0 > 600 ? 2 : 1); n.rod = n.rod; }
+    else { n.front = drawerFront(); n.rod = false; }
+    commit();
+  };
+  const sets = (k, v) => { n.front[k] = v; commit(); };
+  return [section('Frente',
+    seg(opts, type, setType),
+    type === 'door' ? seg([[1, '1 hoja'], [2, '2 hojas']], fr.leaves, v => sets('leaves', v)) : null,
+    type === 'door' && fr.leaves !== 2 ? row('Bisagras', seg([['left', 'Izquierda'], ['right', 'Derecha']], fr.hinge, v => sets('hinge', v))) : null,
+    type !== 'none' ? row('Tirador', toggle(fr.handle !== false, v => sets('handle', v))) : null,
+    type !== 'none' ? row('Material', select(matOptions(x => x.t >= 9), fr.mat || m.carcass.frontMat, v => sets('mat', v === m.carcass.frontMat ? null : v))) : null,
+  )];
+}
+
+// ---------- materiales ----------
+function renderMaterials() {
+  const el = $('#tab-materials');
+  const used = new Map();
+  for (const b of builds.values()) for (const p of b.pieces) if (p.mat) used.set(p.mat, (used.get(p.mat) || 0) + 1);
+  const S = P.settings;
+  const setS = (k, v) => { S[k] = v; commit(); };
+  el.replaceChildren(h('div', { class: 'page' },
+    h('h2', {}, 'Materiales'),
+    h('p', { class: 'muted' }, 'Define los tableros que usas: color, espesor y medida de la plancha. Con veta, las piezas no se giran al optimizar.'),
+    h('div', { class: 'mats' }, P.materials.map(x => h('div', { class: 'mat' },
+      h('div', { class: 'mat-h' },
+        h('label', { class: 'color', style: `background:${x.color}` }, h('input', { type: 'color', value: x.color, onchange: e => { x.color = e.target.value; commit(); } })),
+        text(x.name, v => { x.name = v || 'Material'; commit(); }),
+        h('button', { class: 'ib', title: 'Eliminar', 'aria-label': 'Eliminar material', onclick: () => deleteMaterial(x, used.get(x.id)) }, icon('trash', 18))),
+      h('div', { class: 'grid2' },
+        h('label', {}, h('span', {}, 'Espesor'), num(x.t, v => { x.t = v; commit(); }, { min: 1, max: 80 })),
+        h('label', {}, h('span', {}, 'Precio plancha'), num(x.price, v => { x.price = v; commit(); }, { max: 1e9, suffix: '$' })),
+        h('label', {}, h('span', {}, 'Largo plancha'), num(x.L, v => { x.L = v; commit(); }, { min: 100, max: 6000 })),
+        h('label', {}, h('span', {}, 'Ancho plancha'), num(x.W, v => { x.W = v; commit(); }, { min: 100, max: 3000 }))),
+      h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Tiene veta (no girar)'), h('div', { class: 'ctl' }, toggle(x.grain, v => { x.grain = v; commit(); }))),
+      h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Lleva tapacanto'), h('div', { class: 'ctl' }, toggle(x.band, v => { x.band = v; commit(); }))),
+      h('small', { class: 'muted' }, used.get(x.id) ? `${used.get(x.id)} piezas lo usan` : 'Sin usar'),
+    ))),
+    h('button', { class: 'btn', onclick: () => { P.materials.push({ id: uid(), name: 'Nuevo material', color: '#b08d6a', t: 18, L: 2440, W: 1830, grain: false, band: true, price: 0 }); commit(); } }, icon('plus', 16), 'Agregar material'),
+    h('h2', {}, 'Fabricación'),
+    h('div', { class: 'grid3' },
+      h('label', {}, h('span', {}, 'Espesor de sierra'), num(S.kerf, v => setS('kerf', v), { max: 10 })),
+      h('label', {}, h('span', {}, 'Refilado por borde'), num(S.trim, v => setS('trim', v), { max: 50 })),
+      h('label', {}, h('span', {}, 'Holgura entre frentes'), num(S.gap, v => setS('gap', v), { max: 10 })),
+      h('label', {}, h('span', {}, 'Holgura corredera (por lado)'), num(S.slideGap, v => setS('slideGap', v), { max: 30 })),
+      h('label', {}, h('span', {}, 'Paso al arrastrar'), num(S.snap, v => setS('snap', v), { min: 0.5, max: 100 }))),
+    h('h2', {}, 'Precios'),
+    h('div', { class: 'grid3' },
+      h('label', {}, h('span', {}, 'Tapacanto (metro)'), num(S.bandPrice, v => setS('bandPrice', v), { max: 1e7, suffix: '$' })),
+      h('label', {}, h('span', {}, 'Bisagra'), num(S.hingePrice, v => setS('hingePrice', v), { max: 1e7, suffix: '$' })),
+      h('label', {}, h('span', {}, 'Corredera (par)'), num(S.slidePrice, v => setS('slidePrice', v), { max: 1e7, suffix: '$' })),
+      h('label', {}, h('span', {}, 'Tirador'), num(S.handlePrice, v => setS('handlePrice', v), { max: 1e7, suffix: '$' }))),
+  ));
+}
+
+async function deleteMaterial(x, n) {
+  if (P.materials.length <= 1) return toast('Debe quedar al menos un material');
+  if (!await confirmBox(n ? `"${x.name}" lo usan ${n} piezas. Se cambiarán al primer material de la lista.` : `¿Eliminar "${x.name}"?`)) return;
+  P.materials = P.materials.filter(y => y !== x);
+  const def = carcassDefaults(P);
+  const fb = P.materials[0].id;
+  for (const m of P.furniture) {
+    for (const k of ['mat', 'backMat', 'frontMat', 'drawerMat', 'drawerBottomMat']) if (m.carcass[k] === x.id) m.carcass[k] = def[k] || fb;
+    walk(m.root, nd => { if (nd.sepMat === x.id) nd.sepMat = null; if (nd.front?.mat === x.id) nd.front.mat = null; });
+  }
+  commit();
+}
+
+// ---------- cortes ----------
+function computeNest() {
+  if (nestCache) return nestCache;
+  const rows = cutList(P, builds);
+  const byMat = new Map();
+  for (const r of rows) {
+    const mt = mat(r.mat);
+    if (!byMat.has(mt.id)) byMat.set(mt.id, []);
+    for (let q = 0; q < r.qty; q++) byMat.get(mt.id).push({ w: r.L, h: r.A, rot: !mt.grain, code: r.code, name: r.name, mueble: r.mueble, bL: r.bL, bA: r.bA });
+  }
+  const res = [];
+  for (const [id, parts] of byMat) {
+    const mt = mat(id);
+    const n = nest(parts, mt, P.settings);
+    const band = parts.reduce((a, p) => a + p.bL * p.w + p.bA * p.h, 0) / 1000;
+    res.push({ mat: mt, ...n, parts: parts.length, band });
+  }
+  res.sort((a, b) => b.mat.t - a.mat.t || a.mat.name.localeCompare(b.mat.name));
+  nestCache = res;
+  return res;
+}
+
+const money = v => '$' + Math.round(v).toLocaleString('es-CL');
+
+function renderCuts() {
+  const el = $('#tab-cuts');
+  if (!P.furniture.length) { el.replaceChildren(h('div', { class: 'page' }, h('h2', {}, 'Hojas de corte'), h('p', { class: 'muted' }, 'Agrega un mueble para ver el despiece.'))); return; }
+  const res = computeNest();
+  const S = P.settings;
+  const totalSheets = res.reduce((a, r) => a + r.sheets.length, 0);
+  const cost = res.reduce((a, r) => a + r.sheets.length * (r.mat.price || 0) + r.band * (S.bandPrice || 0), 0);
+  el.replaceChildren(h('div', { class: 'page' },
+    h('div', { class: 'page-h' },
+      h('h2', {}, 'Hojas de corte'),
+      h('div', { class: 'btns noprint' },
+        h('button', { class: 'btn', onclick: () => window.print() }, icon('print', 16), 'Imprimir / PDF'),
+        h('button', { class: 'btn', onclick: exportCSV }, icon('down', 16), 'CSV'))),
+    h('p', { class: 'muted print-only' }, `${P.name} · ${new Date().toLocaleDateString('es-CL')}`),
+    h('div', { class: 'grid3 noprint' },
+      h('label', {}, h('span', {}, 'Espesor de sierra'), num(S.kerf, v => { S.kerf = v; commit(); }, { max: 10 })),
+      h('label', {}, h('span', {}, 'Refilado por borde'), num(S.trim, v => { S.trim = v; commit(); }, { max: 50 }))),
+    h('div', { class: 'stats' },
+      stat(totalSheets, totalSheets === 1 ? 'plancha' : 'planchas'),
+      stat(res.reduce((a, r) => a + r.parts, 0), 'piezas'),
+      stat(fmt(res.reduce((a, r) => a + r.band, 0)) + ' m', 'tapacanto'),
+      cost > 0 ? stat(money(cost), 'tableros + tapacanto') : null),
+    res.map(r => h('div', { class: 'matblock' },
+      h('div', { class: 'mat-title' }, h('span', { class: 'sw-c', style: `background:${r.mat.color}` }), h('b', {}, r.mat.name),
+        h('span', { class: 'muted' }, `${r.sheets.length} × ${r.mat.L}×${r.mat.W} · ${Math.round(r.util * 100)}% aprovechado · ${r.parts} piezas${r.band ? ` · ${fmt(r.band)} m tapacanto` : ''}${r.mat.grain ? ' · con veta' : ''}`)),
+      r.unplaced.length ? h('p', { class: 'warn' }, `No caben en la plancha: ${r.unplaced.map(p => `${p.code} (${fmt(p.w)}×${fmt(p.h)})`).join(', ')}`) : null,
+      h('div', { class: 'sheets' }, r.sheets.map((s, i) => sheetSVG(r, s, i))),
+    )),
+  ));
+}
+const stat = (v, l) => h('div', { class: 'stat' }, h('b', {}, v), h('span', {}, l));
+
+function sheetSVG(r, s, i) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+  const { L, W, trim } = r;
+  const svg = el('svg', { viewBox: `-20 -20 ${L + 40} ${W + 40}`, class: 'sheet-svg' });
+  svg.append(el('rect', { x: 0, y: 0, width: L, height: W, class: 'board' }));
+  if (r.mat.grain) for (let y = 60; y < W; y += 60) svg.append(el('line', { x1: 0, y1: y, x2: L, y2: y, class: 'grain' }));
+  const fg = luminance(r.mat.color) > 0.5 ? '#222' : '#f2f2f2';
+  for (const p of s.placed) {
+    const x = p.x + trim, y = p.y + trim;
+    const gEl = el('g', {});
+    gEl.append(el('rect', { x, y, width: p.w, height: p.h, fill: r.mat.color, class: 'part' }));
+    // tapacantos: cantos largos (horizontales si no está girada)
+    const lw = Math.max(6, Math.min(p.w, p.h) * 0.04);
+    const pl = p.part;
+    const longH = !p.rot; // el largo de la pieza va en x
+    const edges = [];
+    for (let k = 0; k < pl.bL; k++) edges.push(longH ? (k ? 'b' : 't') : (k ? 'r' : 'l'));
+    for (let k = 0; k < pl.bA; k++) edges.push(longH ? (k ? 'r' : 'l') : (k ? 'b' : 't'));
+    for (const e of edges) {
+      const a = { t: [x, y + lw / 2, x + p.w, y + lw / 2], b: [x, y + p.h - lw / 2, x + p.w, y + p.h - lw / 2], l: [x + lw / 2, y, x + lw / 2, y + p.h], r: [x + p.w - lw / 2, y, x + p.w - lw / 2, y + p.h] }[e];
+      gEl.append(el('line', { x1: a[0], y1: a[1], x2: a[2], y2: a[3], class: 'band', 'stroke-width': lw }));
+    }
+    const fs = Math.max(18, Math.min(70, Math.min(p.w / 7, p.h / 3)));
+    if (p.w > fs * 2.2 && p.h > fs * 1.2) {
+      const lw2 = p.rot ? `${fmt(pl.w)}×${fmt(pl.h)}` : `${fmt(pl.w)}×${fmt(pl.h)}`;
+      const t1 = el('text', { x: x + p.w / 2, y: y + p.h / 2 - (p.h > fs * 2.6 ? fs * 0.45 : 0), 'font-size': fs, fill: fg, 'font-weight': 700 }, pl.code);
+      gEl.append(t1);
+      if (p.h > fs * 2.6 && p.w > fs * 4.5) gEl.append(el('text', { x: x + p.w / 2, y: y + p.h / 2 + fs * 0.75, 'font-size': fs * 0.8, fill: fg }, lw2 + (p.rot ? ' ↻' : '')));
+    }
+    gEl.append(el('title', {}, `${pl.code} · ${pl.name} (${pl.mueble}) · ${fmt(pl.w)} × ${fmt(pl.h)}${p.rot ? ' · girada' : ''}`));
+    svg.append(gEl);
+  }
+  return h('figure', { class: 'sheet-card' }, svg, h('figcaption', {}, h('b', {}, `Plancha ${i + 1}`), ` · ${s.placed.length} piezas · ${Math.round(s.util * 100)}%`));
+}
+
+// ---------- lista ----------
+function renderList() {
+  const el = $('#tab-list');
+  if (!P.furniture.length) { el.replaceChildren(h('div', { class: 'page' }, h('h2', {}, 'Lista de piezas'), h('p', { class: 'muted' }, 'Agrega un mueble para ver la lista.'))); return; }
+  const groups = groupCuts(cutList(P, builds), P.materials.map(x => x.id));
+  const hw = hardwareList(P, builds);
+  const S = P.settings;
+  const byMat = new Map();
+  for (const g of groups) { if (!byMat.has(g.mat)) byMat.set(g.mat, []); byMat.get(g.mat).push(g); }
+  const res = computeNest();
+  const hwPrice = x => x.key === 'hinge' ? S.hingePrice : x.key.startsWith('slide') ? S.slidePrice : x.key === 'handle' ? S.handlePrice : 0;
+  const boardCost = res.reduce((a, r) => a + r.sheets.length * (r.mat.price || 0), 0);
+  const bandM = res.reduce((a, r) => a + r.band, 0);
+  const hwCost = hw.reduce((a, x) => a + x.qty * (hwPrice(x) || 0), 0);
+  el.replaceChildren(h('div', { class: 'page' },
+    h('div', { class: 'page-h' }, h('h2', {}, 'Lista de corte'),
+      h('div', { class: 'btns noprint' },
+        h('button', { class: 'btn', onclick: () => window.print() }, icon('print', 16), 'Imprimir'),
+        h('button', { class: 'btn', onclick: exportCSV }, icon('down', 16), 'CSV'))),
+    h('p', { class: 'muted' }, 'Largo sigue la veta. Tapacanto: cuántos cantos del largo y del ancho van enchapados.'),
+    [...byMat].map(([mid, list]) => {
+      const mt = mat(mid);
+      return h('div', { class: 'matblock' },
+        h('div', { class: 'mat-title' }, h('span', { class: 'sw-c', style: `background:${mt.color}` }), h('b', {}, mt.name), h('span', { class: 'muted' }, `${fmt(mt.t)} mm · ${list.reduce((a, g) => a + g.qty, 0)} piezas`)),
+        h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
+          h('thead', {}, h('tr', {}, ['Cant.', 'Largo', 'Ancho', 'Tapacanto', 'Pieza', 'Códigos'].map(x => h('th', {}, x)))),
+          h('tbody', {}, list.map(g => h('tr', {},
+            h('td', { class: 'n' }, g.qty), h('td', { class: 'n' }, fmt(g.L)), h('td', { class: 'n' }, fmt(g.A)),
+            h('td', {}, bandCell(g)), h('td', {}, [...g.names].join(', '), h('small', {}, [...g.muebles].join(', '))), h('td', { class: 'codes' }, g.codes.join(' ')))))))
+      );
+    }),
+    h('h2', {}, 'Herrajes'),
+    hw.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
+      h('thead', {}, h('tr', {}, ['Cant.', 'Herraje', 'Detalle'].map(x => h('th', {}, x)))),
+      h('tbody', {}, hw.map(x => h('tr', {}, h('td', { class: 'n' }, x.qty), h('td', {}, x.name), h('td', {}, x.len ? `${x.len} mm` : '')))))) : h('p', { class: 'muted' }, 'Sin herrajes.'),
+    h('h2', {}, 'Costo estimado'),
+    h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('tbody', {},
+      res.map(r => h('tr', {}, h('td', {}, `${r.mat.name}`), h('td', { class: 'n' }, `${r.sheets.length} × ${money(r.mat.price || 0)}`), h('td', { class: 'n' }, money(r.sheets.length * (r.mat.price || 0))))),
+      h('tr', {}, h('td', {}, 'Tapacanto'), h('td', { class: 'n' }, `${fmt(bandM)} m × ${money(S.bandPrice || 0)}`), h('td', { class: 'n' }, money(bandM * (S.bandPrice || 0)))),
+      h('tr', {}, h('td', {}, 'Herrajes'), h('td', {}), h('td', { class: 'n' }, money(hwCost))),
+      h('tr', { class: 'total' }, h('td', {}, 'Total'), h('td', {}), h('td', { class: 'n' }, money(boardCost + bandM * (S.bandPrice || 0) + hwCost)))))),
+    h('p', { class: 'muted small noprint' }, 'Los precios se editan en Materiales.'),
+  ));
+}
+function bandCell(g) {
+  if (!g.bL && !g.bA) return '—';
+  return h('span', { class: 'bands' }, g.bL ? h('i', { title: 'Cantos del largo' }, `L${g.bL}`) : null, g.bA ? h('i', { title: 'Cantos del ancho' }, `A${g.bA}`) : null);
+}
+
+function exportCSV() {
+  const groups = groupCuts(cutList(P, builds), P.materials.map(x => x.id));
+  const q = s => `"${String(s).replace(/"/g, '""')}"`;
+  const lines = [['Material', 'Espesor', 'Cantidad', 'Largo', 'Ancho', 'Tapacanto largo', 'Tapacanto ancho', 'Pieza', 'Mueble', 'Códigos'].join(';')];
+  for (const g of groups) {
+    const mt = mat(g.mat);
+    lines.push([q(mt.name), fmt(mt.t), g.qty, fmt(g.L), fmt(g.A), g.bL, g.bA, q([...g.names].join(', ')), q([...g.muebles].join(', ')), q(g.codes.join(' '))].join(';'));
+  }
+  download(fileBase() + ' - corte.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+}
+const fileBase = () => (P.name || 'Proyecto').replace(/[\\/:*?"<>|]/g, '-');
+
+// ---------- pestañas ----------
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.tab').forEach(s => { s.hidden = s.id !== 'tab-' + t; });
+  document.body.dataset.tab = t;
+  refresh();
+  if (t === 'design') requestAnimationFrame(() => { iso.resize(); draw(); });
+}
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+
+// ---------- archivo / proyectos / drive ----------
+function fileMenu(anchor) {
+  const items = [
+    { icon: 'plus', label: 'Nuevo proyecto', run: newProjectDialog },
+    { icon: 'folder', label: 'Mis proyectos', hint: 'en este equipo', run: projectsDialog },
+    '-',
+    { icon: 'up', label: 'Abrir archivo…', run: () => $('#fileIn').click() },
+    { icon: 'down', label: 'Descargar archivo', run: () => download(fileBase() + '.muebles.json', JSON.stringify(P, null, 1)) },
+  ];
+  if (navigator.canShare) items.push({ icon: 'share', label: 'Compartir / Guardar en Archivos', run: shareFile });
+  items.push('-');
+  if (drive.configured) {
+    items.push({ icon: 'cloud', label: 'Guardar en Drive', hint: P.driveId ? 'actualiza' : 'nuevo', run: () => saveDrive(false) });
+    items.push({ icon: 'folder', label: 'Abrir desde Drive', run: driveDialog });
+  }
+  items.push({ icon: 'cog', label: 'Google Drive…', run: driveSetupDialog });
+  popMenu(anchor, items);
+}
+
+async function shareFile() {
+  const f = new File([JSON.stringify(P, null, 1)], fileBase() + '.muebles.json', { type: 'application/json' });
+  try {
+    if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: P.name });
+    else download(f.name, f);
+  } catch (e) { if (e.name !== 'AbortError') toast(e.message); }
+}
+
+$('#fileIn').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const p = JSON.parse(await f.text());
+    const exists = safeJSON(localStorage.getItem(LS_P(p.id)));
+    if (exists && exists.updated > (p.updated || 0) && !await confirmBox('Ya tienes una versión más nueva de este proyecto en el equipo. ¿Reemplazarla con el archivo?', 'Reemplazar')) return;
+    openProject(p);
+    toast('Proyecto abierto');
+  } catch (err) { toast('No se pudo abrir: ' + err.message); }
+});
+
+function newProjectDialog() {
+  let name = 'Proyecto nuevo';
+  modal('Nuevo proyecto', (close) => h('div', { class: 'col' },
+    h('label', { class: 'stack' }, h('span', {}, 'Nombre'), text(name, v => { name = v; })),
+    h('label', { class: 'row' }, h('span', { class: 'lbl' }, 'Copiar materiales del proyecto actual'), h('div', { class: 'ctl' }, h('input', { type: 'checkbox', id: 'copyMats', checked: true }))),
+    h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: close }, 'Cancelar'),
+      h('button', { class: 'btn primary', onclick: () => {
+        document.activeElement?.blur?.();
+        setTimeout(() => {
+          const p = newProject(name || 'Proyecto nuevo');
+          if ($('#copyMats').checked) { p.materials = JSON.parse(JSON.stringify(P.materials)); p.settings = { ...P.settings }; }
+          close(); openProject(p);
+        }, 0);
+      } }, 'Crear'))));
+}
+
+function projectsDialog() {
+  modal('Mis proyectos', (close) => {
+    const wrap = h('div', { class: 'col' });
+    const paint = () => {
+      const idx = (safeJSON(localStorage.getItem(LS_INDEX)) || []).filter(x => localStorage.getItem(LS_P(x.id)));
+      wrap.replaceChildren(
+        idx.length ? h('div', { class: 'plist' }, idx.map(x => h('div', { class: 'pitem' + (x.id === P.id ? ' on' : '') },
+          h('button', { class: 'pmain', onclick: () => { const p = safeJSON(localStorage.getItem(LS_P(x.id))); if (p) { close(); openProject(p); } } },
+            h('b', {}, x.name), h('small', {}, `${x.n ?? '?'} muebles · ${new Date(x.updated).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })}`)),
+          h('button', { class: 'ib', title: 'Eliminar', 'aria-label': 'Eliminar proyecto', onclick: async () => {
+            if (x.id === P.id) return toast('No puedes borrar el proyecto abierto');
+            if (!await confirmBox(`¿Eliminar "${x.name}" de este equipo? (No borra copias en Drive ni archivos descargados)`)) return projectsDialog();
+            localStorage.removeItem(LS_P(x.id));
+            localStorage.setItem(LS_INDEX, JSON.stringify(idx.filter(y => y.id !== x.id)));
+            projectsDialog();
+          } }, icon('trash', 18))))) : h('p', { class: 'muted' }, 'No hay proyectos guardados.'),
+        h('p', { class: 'muted small' }, 'Se guardan automáticamente en este navegador. Para respaldarlos usa Drive o descarga el archivo.'));
+    };
+    paint();
+    return wrap;
+  });
+}
+
+async function saveDrive(silent) {
+  try {
+    setSync('busy');
+    const id = await drive.save(P);
+    if (P.driveId !== id) { P.driveId = id; saveLocal(); }
+    setSync('ok');
+    if (!silent) toast(`Guardado en Drive › ${drive.folderName}`);
+  } catch (e) {
+    setSync('err');
+    if (!silent) toast(e.message, 4000);
+  }
+}
+
+function driveDialog() {
+  modal('Abrir desde Drive', (close) => {
+    const wrap = h('div', { class: 'col' }, h('p', { class: 'muted' }, 'Cargando…'));
+    drive.list().then(files => {
+      wrap.replaceChildren(
+        files.length ? h('div', { class: 'plist' }, files.map(f => h('div', { class: 'pitem' },
+          h('button', { class: 'pmain', onclick: async () => {
+            try { const p = await drive.open(f.id); p.driveId = f.id; close(); openProject(p); setSync('ok'); toast('Abierto desde Drive'); }
+            catch (e) { toast(e.message); }
+          } }, h('b', {}, f.name.replace(/\.muebles\.json$|\.json$/, '')), h('small', {}, new Date(f.modifiedTime).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }))),
+          h('button', { class: 'ib', title: 'Mover a la papelera', 'aria-label': 'Eliminar de Drive', onclick: async () => {
+            if (!await confirmBox(`¿Mover "${f.name}" a la papelera de Drive?`)) return driveDialog();
+            try { await drive.remove(f.id); } catch (e) { toast(e.message); }
+            driveDialog();
+          } }, icon('trash', 18))))) : h('p', { class: 'muted' }, `La carpeta "${drive.folderName}" está vacía.`),
+        h('p', { class: 'muted small' }, `Carpeta: Mi unidad › ${drive.folderName}`));
+    }).catch(e => wrap.replaceChildren(h('p', { class: 'warn' }, e.message)));
+    return wrap;
+  });
+}
+
+function driveSetupDialog() {
+  modal('Google Drive', (close) => {
+    let cid = drive.clientId, folder = drive.folderName;
+    return h('div', { class: 'col' },
+      h('p', { class: 'muted' }, 'Los proyectos se guardan como archivos .json en una carpeta de tu Google Drive. La app solo puede ver los archivos que ella misma crea.'),
+      h('label', { class: 'stack' }, h('span', {}, 'ID de cliente OAuth'), text(cid, v => { cid = v; }, { placeholder: '1234…apps.googleusercontent.com' })),
+      h('label', { class: 'stack' }, h('span', {}, 'Carpeta en Drive'), text(folder, v => { folder = v; })),
+      h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Guardar automáticamente'), h('div', { class: 'ctl' }, toggle(localStorage.getItem(LS_AUTO) === '1', v => localStorage.setItem(LS_AUTO, v ? '1' : '0')))),
+      h('p', { class: 'muted small' }, drive.connected ? 'Conectado.' : 'Sin conectar. Al guardar se abrirá la ventana de Google para dar permiso.'),
+      h('details', {}, h('summary', {}, '¿Cómo obtengo el ID de cliente?'),
+        h('ol', { class: 'small muted' },
+          h('li', {}, 'Entra a console.cloud.google.com y crea un proyecto.'),
+          h('li', {}, 'Activa "Google Drive API" (APIs y servicios › Biblioteca).'),
+          h('li', {}, 'Configura la pantalla de consentimiento (tipo Externo) y agrégate como usuario de prueba.'),
+          h('li', {}, 'Credenciales › Crear › ID de cliente OAuth › Aplicación web.'),
+          h('li', {}, `En "Orígenes autorizados de JavaScript" agrega ${location.origin}`),
+          h('li', {}, 'Copia el ID de cliente y pégalo aquí.'))),
+      h('div', { class: 'btns' },
+        drive.connected ? h('button', { class: 'btn', onclick: () => { drive.disconnect(); setSync(null); close(); toast('Desconectado de Drive'); } }, 'Desconectar') : null,
+        h('button', { class: 'btn primary', onclick: () => {
+          document.activeElement?.blur?.();
+          setTimeout(() => {
+            drive.clientId = cid; drive.folderName = folder;
+            drive.preload().catch(() => {});
+            close();
+            toast(cid ? 'Listo. Usa "Guardar en Drive" en el menú.' : 'Drive desactivado');
+          }, 0);
+        } }, 'Guardar')));
+  });
+}
+
+// ---------- encabezado ----------
+$('#pname').addEventListener('change', e => { P.name = e.target.value.trim() || 'Proyecto'; e.target.value = P.name; commit(); });
+$('#pname').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('#undo').append(icon('undo')); $('#redo').append(icon('redo')); $('#more').append(icon('more'));
+$('#undo').addEventListener('click', undo);
+$('#redo').addEventListener('click', redo);
+$('#more').addEventListener('click', e => fileMenu(e.currentTarget));
+$('#emptyBtn').addEventListener('click', newMuebleDialog);
+
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) || $('#modal').classList.contains('on');
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); return; }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (drive.configured) saveDrive(false); else { saveLocal(); toast('Guardado en este equipo'); } return; }
+  if (typing || mod || tab !== 'design') return;
+  if (e.key === 'r' || e.key === 'R') rotate(e.shiftKey ? -1 : 1);
+  else if (e.key === 'f' || e.key === 'F') cycleFronts();
+  else if (e.key === 'Escape') { sel = null; draw(); renderPanel(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelection();
+});
+
+function deleteSelection() {
+  if (!sel) return;
+  const m = mueble(sel.mid), b = builds.get(sel.mid);
+  const piece = sel.pid ? b.pieces.find(p => p.id === sel.pid) : null;
+  const f = sel.nid ? find(m.root, sel.nid) : null;
+  if (!f) return;
+  if (piece && (piece.role === 'shelf' || piece.role === 'divider')) { removeSeparator(f.node, piece.sepIndex, b.layout.get(f.node.id).sep); sel = { mid: m.id, nid: f.node.id }; }
+  else if (f.node.front) f.node.front = null;
+  else if (f.node.split || f.node.rod) clearNode(f.node);
+  else return;
+  commit();
+}
+
+// ---------- inicio ----------
+function start() {
+  iso.vi = view.vi;
+  let p = null;
+  const last = localStorage.getItem(LS_LAST);
+  if (last) p = safeJSON(localStorage.getItem(LS_P(last)));
+  if (!p) {
+    p = newProject('Mi primer proyecto');
+    const m = newMueble(p, { template: 'bajo' });
+    p.furniture.push(m); p.active = m.id;
+  }
+  try { openProject(p); } catch (e) { toast(e.message); openProject(newProject()); }
+  setTab('design');
+  drive.preload().catch(() => {});
+  requestAnimationFrame(() => { iso.fit(); draw(); });
+}
+start();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
+
+// para depurar desde la consola
+window.__muebles = { get P() { return P; }, iso, get builds() { return builds; }, get sel() { return sel; } };
+</script>
+</body></html>

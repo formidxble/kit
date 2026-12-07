@@ -14,6 +14,10 @@ sw.js           Service worker compartido: hace que las apps abran sin internet
 vidas/          Contador de vidas de Magic
   index.html    La app completa en un solo archivo (HTML + CSS + JS)
   icon.png      Ícono de corazón, 180×180
+muebles/        Diseño de muebles con tableros y hojas de corte
+  index.html    La app completa en un solo archivo (HTML + CSS + JS)
+  icon.png      Ícono de mueble isométrico, 180×180
+  README.md     Uso y cómo activar Google Drive
 ```
 
 No hay build, framework ni dependencias: cada app es un `index.html` autocontenido. Un push a `main` publica en 1–2 minutos.
@@ -70,3 +74,30 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
 ### Cómo probar
 
 Abre `vidas/index.html` con Playwright (viewport 390×780, `has_touch=True`). Prueba 2, 3 y 4 jugadores, con y sin Modo Commander, y revisa que no haya errores de consola. Un cambio de diseño se confirma con una captura de pantalla.
+
+## App `muebles/` — diseño de muebles con tableros
+
+### Qué hace
+
+- **Volumen exterior fijo**: cada mueble parte de ancho × alto × profundidad (mm). Estructura, zócalo, fondo, repisas, divisiones y frentes se descuentan hacia dentro; ninguna pieza sale de `[0,W]×[0,D]×[0,H]`.
+- **Árbol de espacios**: el interior es un nodo que se divide en hijos con repisas (`split: 'h'`, hijos de arriba hacia abajo) o divisiones (`split: 'v'`, de izquierda a derecha). `size: null` es automático. `sepVirtual: true` divide sin pieza (cajoneras).
+- **Frentes** en cualquier nodo: puerta (1 o 2 hojas, bisagra) o cajón (solo en hojas del árbol, con caja y corredera). Sobrepuestos (`fronts: 'overlay'`, la caja retrocede el espesor del frente) o embutidos.
+- **Vista isométrica** en canvas: 4 ángulos (`VIEWS`), frentes cerrados/transparentes/ocultos, cotas, y "todos" para ver los muebles lado a lado. Las repisas y divisiones se arrastran.
+- **Materiales** del proyecto (color, espesor, plancha, veta, tapacanto, precio), **cortes** optimizados en guillotina por material, **lista** agrupada con tapacantos, herrajes y costo, CSV e impresión.
+- **Guardado**: `localStorage` (`muebles.p.<id>`, índice `muebles.index`, último `muebles.last`, vista `muebles.view`), archivo `.muebles.json` y Google Drive opcional (`drive.file`, necesita un ID de cliente OAuth; carga `accounts.google.com/gsi/client` solo si está configurado).
+
+### Cómo está escrito el código
+
+El `<script type="module">` está dividido en secciones con comentarios `// ===== x.js =====`:
+
+- `model.js`: datos, operaciones del árbol (`splitNode`, `makeDrawers`, `removeSeparator`, `collapse`…) y `TEMPLATES`.
+- `build.js`: `buildMueble(m, P)` devuelve `pieces` (cajas `[x0,y0,z0,x1,y1,z1]`, ejes x ancho, y profundidad con 0 al frente, z alto), `spaces`, `layout` por nodo, `hw` y `warnings`. `cutDims` da largo (sigue la veta), ancho y tapacantos.
+- `nest.js`: `nest(parts, plancha, ajustes)` prueba varias heurísticas de guillotina y elige la de menos planchas.
+- `iso.js`: clase `Iso`. Ordena las cajas por el eje que las separa (orden topológico) y las pinta de atrás hacia adelante. `pick()` decide entre pieza, espacio o repisa (con zona táctil ampliada).
+- `drive.js`, `ui.js` (helper `h()` para crear DOM, controles), `main.js` (estado `P`, historial para deshacer, paneles y pestañas).
+- Cada cambio pasa por `commit()`: guarda una instantánea para deshacer, guarda en `localStorage` y vuelve a dibujar.
+- `window.__muebles` expone `P`, `iso`, `builds` y `sel` para depurar.
+
+### Cómo probar
+
+Abre `muebles/index.html` con Playwright (servido por HTTP o con `page.route`, porque es un módulo). Prueba en 1400×860 y en 390×844 con toque: seleccionar un espacio, agregar repisas/divisiones/cajones, arrastrar una repisa, las cuatro pestañas, deshacer y recargar. Revisa que no haya errores de consola.
