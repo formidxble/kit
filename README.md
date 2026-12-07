@@ -5,6 +5,7 @@ Mini apps en HTML para usar desde el celular, publicadas con GitHub Pages.
 | App | Carpeta |
 | --- | --- |
 | Contador de vidas (Magic, 4 jugadores) | [`vidas/`](vidas/) |
+| Diseño de muebles con tableros y hojas de corte | [`muebles/`](muebles/) |
 | Calendario semanal (widget de Scriptable) | [`calendario/`](calendario/) |
 
 ## Agregar una app
