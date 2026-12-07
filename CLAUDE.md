@@ -18,8 +18,8 @@ muebles/        Diseño de muebles con tableros y hojas de corte
   index.html    La app completa en un solo archivo (HTML + CSS + JS)
   icon.png      Ícono de mueble isométrico, 180×180
   README.md     Uso y cómo activar Google Drive
-widget/         Widget de calendario semanal para Scriptable (no es una web app)
-  index.html    Página de instalación: vista previa, botón "Copiar código", parámetros
+widget/         Calendario semanal en la pantalla de bloqueo: script de Scriptable + atajo (no es una web app)
+  index.html    Página de instalación: vista previa, botón "Copiar código", atajo y parámetros
   CalendarioSemanal.js  Copia publicada del script
   icon.png      Ícono de columnas de calendario, 180×180
 ```
@@ -37,12 +37,14 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
   - En cada cambio publicado, sube la versión de `CACHE` (`kit-v9` → `kit-v10`).
 - **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su tarjeta en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
 
-## `widget/` — widget de Scriptable
+## `widget/` — calendario en la pantalla de bloqueo
+
+- No es un widget de pantalla de inicio: el script lee el calendario, dibuja la semana con `DrawContext` sobre una imagen del tamaño de la pantalla y la entrega en base64 (`Script.setShortcutOutput`). Un atajo la decodifica y la pone de fondo de la pantalla de bloqueo; una automatización lo repite.
 
 - El script se desarrolla en el repo privado `formidxble/calendar-widget` (`CalendarioSemanal.js`, con su README). `widget/CalendarioSemanal.js` es una copia: al cambiar el script, cópialo aquí y sube la versión de `CACHE`.
-- La copia publicada es pública en `https://formidxble.github.io/kit/widget/CalendarioSemanal.js`; el instalador de la página la descarga desde ahí.
+- La copia publicada es pública en `https://formidxble.github.io/kit/widget/CalendarioSemanal.js`; la página la carga para el botón "Copiar código".
 - `index.html` carga el script con `fetch` al abrir la página, para que "Copiar código" copie dentro del toque (Safari no deja copiar después de una espera).
-- La vista previa del widget es HTML y CSS a mano; si cambia el diseño del widget, actualízala.
+- La vista previa de la página es un JPEG en base64 dentro de `index.html`; si cambia el diseño, genérala de nuevo.
 
 ## App `vidas/` — contador de vidas de Magic
 

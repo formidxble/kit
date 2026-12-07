@@ -3,28 +3,35 @@
 // icon-color: deep-blue; icon-glyph: calendar-alt;
 
 /*
- * CalendarioSemanal — widget de calendario semanal para Scriptable (iOS)
+ * CalendarioSemanal — tu semana en el fondo de la pantalla de bloqueo (Scriptable, iOS)
  *
- * Muestra tus eventos en columnas, una por cada día de la semana que elijas.
+ * Lee tu calendario y dibuja los eventos en columnas, una por cada día que elijas,
+ * sobre una imagen del tamaño de tu pantalla. Deja libre la parte de arriba para la hora.
  *
- * Parámetro del widget (mantén presionado el widget → Editar widget → Parameter),
- * todo opcional, separado por ";":
+ * - Desde un atajo ("Run Script" de Scriptable): entrega la imagen en base64 para que el
+ *   atajo la ponga de fondo de pantalla. También la guarda en iCloud Drive/Scriptable/CalendarioFondo.jpg.
+ * - Dentro de la app: muestra un menú con vista previa y para elegir una foto de fondo.
+ *
+ * Parámetro (campo "Parameter" de la acción "Run Script"), todo opcional, separado por ";":
  *   dias=1,3,5            días a mostrar: 1 = lun … 7 = dom (también "1-5" o "lun,mie,vie")
  *   max=5                 máximo de eventos por día
  *   cals=Trabajo,Personal calendarios a incluir (por nombre); vacío = todos
+ *   y=36                  dónde empieza el calendario, en % del alto de la pantalla
  *   debug=1               usa eventos de ejemplo en vez del calendario real
  *
  * Ejemplo: dias=1,3,5;max=5;cals=Trabajo,Personal
  */
 
 // ============================ CONFIG ============================
-// Valores por defecto. El parámetro del widget los reemplaza.
+// Valores por defecto. El parámetro del atajo los reemplaza.
 const CONFIG = {
-  dias: [1, 2, 3, 4, 5], // 1 = lun, 2 = mar, 3 = mié, 4 = jue, 5 = vie, 6 = sáb, 7 = dom
-  max: 6,                // máximo de eventos por día
-  cals: [],              // nombres de calendarios, ej. ["Trabajo", "Personal"]; [] = todos
-  vistaPrevia: "large",  // tamaño al ejecutarlo en la app: "small", "medium", "large" o "accessoryRectangular"
-  refrescoMin: 30,       // minutos entre actualizaciones del widget
+  dias: [1, 2, 3, 4, 5],   // 1 = lun, 2 = mar, 3 = mié, 4 = jue, 5 = vie, 6 = sáb, 7 = dom
+  max: 6,                  // máximo de eventos por día
+  cals: [],                // nombres de calendarios, ej. ["Trabajo", "Personal"]; [] = todos
+  y: 36,                   // inicio del calendario, en % del alto de la pantalla (arriba queda la hora)
+  alto: 44,                // alto máximo del calendario, en % del alto de la pantalla
+  colorFondo: "#111114",   // color de fondo si no eliges una foto
+  oscurecer: 0.25,         // cuánto oscurecer la foto de fondo, de 0 a 1
 };
 
 // Pon true para ver eventos de ejemplo sin acceso al calendario real.
@@ -33,24 +40,18 @@ const DEBUG = false;
 
 const DIAS_ABR = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const NOMBRES_DIA = { lun: 1, mar: 2, mie: 3, jue: 4, vie: 5, sab: 6, dom: 7 };
+const ARCHIVO_FOTO = "calendario-fondo-base.jpg"; // foto elegida, en el almacenamiento local de Scriptable
+const ARCHIVO_SALIDA = "CalendarioFondo.jpg";      // última imagen generada, en iCloud Drive/Scriptable
 
-// Cuántos eventos caben como máximo en cada tamaño, aunque max sea mayor.
-const CAPACIDAD = { small: 3, medium: 3, large: 7, extraLarge: 7 };
-
-const COLORES = {
-  fondo: Color.dynamic(new Color("#FFFFFF"), new Color("#1C1C1E")),
-  texto: Color.dynamic(new Color("#1C1C1E"), new Color("#FFFFFF")),
-  secundario: Color.dynamic(new Color("#6E6E73"), new Color("#98989F")),
-  gris: new Color("#8E8E93"),
-  hoy: Color.dynamic(new Color("#000000", 0.07), new Color("#FFFFFF", 0.16)),
-};
+const BLANCO = new Color("#FFFFFF");
+const GRIS = new Color("#A1A1A6");
 
 // ---------------------------------------------------------------
 // Parámetros
 // ---------------------------------------------------------------
 
 function normalizar(s) {
-  return String(s).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return String(s).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
 function leerDias(valor) {
@@ -73,13 +74,20 @@ function leerDias(valor) {
   return Array.from(new Set(validos));
 }
 
-function leerParametros(texto) {
+function leerParametros(entrada) {
   const op = {
     dias: CONFIG.dias.slice(),
     max: CONFIG.max,
     cals: CONFIG.cals.slice(),
+    y: CONFIG.y,
+    alto: CONFIG.alto,
     debug: DEBUG,
   };
+  let texto = entrada;
+  // Un atajo también puede mandar un diccionario: {"dias": "1,3,5", "max": 5}
+  if (texto && typeof texto === "object") {
+    texto = Object.keys(texto).map((k) => k + "=" + texto[k]).join(";");
+  }
   if (!texto || typeof texto !== "string") return op;
 
   for (const parte of texto.split(/[;\n]/)) {
@@ -96,6 +104,12 @@ function leerParametros(texto) {
       if (n > 0) op.max = n;
     } else if (clave === "cals" || clave === "calendarios") {
       op.cals = valor.split(",").map((s) => s.trim()).filter(Boolean);
+    } else if (clave === "y") {
+      const n = parseFloat(valor);
+      if (n >= 0 && n <= 90) op.y = n;
+    } else if (clave === "alto") {
+      const n = parseFloat(valor);
+      if (n >= 10 && n <= 95) op.alto = n;
     } else if (clave === "debug") {
       op.debug = /^(1|si|sí|true)$/i.test(valor);
     }
@@ -148,10 +162,7 @@ function hhmm(fecha) {
 // ---------------------------------------------------------------
 
 async function cargarEventos(desde, hasta, op) {
-  if (op.debug) {
-    const eventos = eventosDeEjemplo(desde, hasta);
-    return filtrarEjemplo(eventos, op.cals);
-  }
+  if (op.debug) return filtrarEjemplo(eventosDeEjemplo(desde, hasta), op.cals);
 
   let calendarios = await Calendar.forEvents();
   let faltantes = [];
@@ -176,7 +187,7 @@ function filtrarEjemplo(eventos, cals) {
   };
 }
 
-// Eventos que tocan un día, ya listos para dibujar y en orden cronológico.
+// Eventos que tocan un día, listos para dibujar y en orden cronológico.
 function eventosDelDia(eventos, dia) {
   const ini = dia;
   const fin = sumarDias(dia, 1);
@@ -212,7 +223,7 @@ function eventosDelDia(eventos, dia) {
       todoElDia,
       inicio: todoElDia ? ini : s < ini ? ini : s,
       fin: t,
-      color: e.calendar && e.calendar.color ? e.calendar.color : COLORES.gris,
+      color: e.calendar && e.calendar.color ? e.calendar.color : GRIS,
     });
   }
 
@@ -223,288 +234,233 @@ function eventosDelDia(eventos, dia) {
 }
 
 function limpiarTitulo(titulo) {
-  const t = String(titulo || "").replace(/\s+/g, " ").trim() || "(Sin título)";
-  return t.length > 80 ? t.slice(0, 79) + "…" : t;
-}
-
-// Deja espacio para "+N más" cuando no caben todos.
-function recortar(lista, limite) {
-  if (lista.length <= limite) return { visibles: lista, extra: 0 };
-  const visibles = lista.slice(0, Math.max(limite - 1, 1));
-  return { visibles, extra: lista.length - visibles.length };
+  return String(titulo || "").replace(/\s+/g, " ").trim() || "(Sin título)";
 }
 
 // ---------------------------------------------------------------
-// Tamaños
+// Texto: DrawContext no corta con "…", así que se estima el ancho y se corta aquí.
 // ---------------------------------------------------------------
 
-// Ancho aproximado del widget en puntos según la pantalla del iPhone.
-function anchoWidget(familia) {
-  const pantalla = Device.screenSize();
-  const w = Math.round(Math.min(pantalla.width, pantalla.height));
-  const alto = Math.round(Math.max(pantalla.width, pantalla.height));
-  // [ancho de pantalla, pequeño, mediano/grande]
-  const tabla = [
-    [440, 170, 364], [430, 170, 364], [428, 170, 364], [414, alto > 800 ? 169 : 159, alto > 800 ? 360 : 348],
-    [402, 162, 346], [393, 158, 338], [390, 158, 338], [375, alto > 700 ? 155 : 148, alto > 700 ? 329 : 321],
-    [360, 155, 329], [320, 141, 292],
-  ];
-  const fila = tabla.find((f) => f[0] === w);
-  const pequeno = fila ? fila[1] : Math.round(w * 0.4);
-  const mediano = fila ? fila[2] : Math.round(w * 0.865);
-  if (familia === "small") return pequeno;
-  if (familia === "extraLarge") return mediano * 2 + 16;
-  return mediano;
+function anchoTexto(texto, tam, negrita) {
+  let w = 0;
+  for (const ch of Array.from(texto)) {
+    const cp = ch.codePointAt(0);
+    if (cp === 0xfe0f || cp === 0x200d || (cp >= 0x1f3fb && cp <= 0x1f3ff)) continue; // partes de emoji
+    if (/[iljI.,:;'|!·]/.test(ch)) w += 0.27;
+    else if (ch === " ") w += 0.27;
+    else if (/[mwMW]/.test(ch)) w += 0.86;
+    else if (/[A-ZÁÉÍÓÚÑ]/.test(ch)) w += 0.67;
+    else if (/[0-9]/.test(ch)) w += 0.6;
+    else if (cp > 0x2100) w += 1.2; // emoji y símbolos
+    else w += 0.54;
+  }
+  return w * tam * (negrita ? 1.14 : 1.08); // algo de holgura: mejor cortar antes que pasarse
+}
+
+function cortar(texto, ancho, tam, negrita) {
+  if (anchoTexto(texto, tam, negrita) <= ancho) return texto;
+  let chars = Array.from(texto);
+  while (chars.length > 1 && anchoTexto(chars.join("").trimEnd() + "…", tam, negrita) > ancho) chars.pop();
+  return chars.join("").trimEnd() + "…";
+}
+
+// Reparte un título en líneas. La última, o una palabra más ancha que la columna, se corta con "…".
+function envolver(texto, ancho, tam, maxLineas) {
+  const palabras = texto.split(" ");
+  const lineas = [];
+  let actual = "";
+  for (let i = 0; i < palabras.length; i++) {
+    const prueba = actual ? actual + " " + palabras[i] : palabras[i];
+    if (anchoTexto(prueba, tam) <= ancho) {
+      actual = prueba;
+      continue;
+    }
+    if (actual && lineas.length < maxLineas - 1) {
+      lineas.push(actual);
+      actual = "";
+      if (anchoTexto(palabras[i], tam) <= ancho) {
+        actual = palabras[i];
+        continue;
+      }
+    }
+    lineas.push(cortar((actual ? actual + " " : "") + palabras.slice(i).join(" "), ancho, tam));
+    return lineas;
+  }
+  if (actual) lineas.push(actual);
+  return lineas;
 }
 
 // ---------------------------------------------------------------
-// Dibujo
+// Dibujo (medidas en puntos; se multiplican por la escala de la pantalla)
 // ---------------------------------------------------------------
 
-function textoAlineado(stack, texto, centrado) {
-  const fila = stack.addStack();
-  fila.layoutHorizontally();
-  if (centrado) fila.addSpacer();
-  const t = fila.addText(texto);
-  fila.addSpacer();
+function tipografia(anchoCol, columnas) {
+  const denso = anchoCol < 62;
+  const t = {
+    nombre: denso ? 12 : 13,
+    numero: denso ? 20 : 23,
+    hora: denso ? 10 : 11,
+    titulo: denso ? 12 : 13.5,
+    bpad: denso ? 5 : 6,     // margen interno de cada evento
+    sep: 4,                  // espacio entre eventos
+    lineas: columnas <= 3 ? 3 : 2,
+  };
+  t.altoEnc = 6 + t.nombre * 1.25 + t.numero * 1.2 + 6;
+  t.altoMas = t.hora * 1.5;
+  // Columnas angostas: solo la hora de inicio.
+  t.compacto = anchoTexto("09:30 - 10:30", t.hora, true) > anchoCol - 2 * t.bpad;
   return t;
 }
 
-function urlDelDia(dia) {
-  // calshow: usa segundos desde el 1 de enero de 2001
-  return "calshow:" + Math.round(dia.getTime() / 1000 - 978307200);
-}
-
-function dibujarEncabezado(col, dia, esHoy, ancho, f) {
-  const h = col.addStack();
-  h.layoutVertically();
-  h.size = new Size(ancho, 0);
-  h.setPadding(f.margen, 0, f.margen, 0);
-  h.cornerRadius = 8;
-  if (esHoy) h.backgroundColor = COLORES.hoy;
-
-  const nombre = textoAlineado(h, DIAS_ABR[dia.getDay()], true);
-  nombre.font = f.nombre;
-  nombre.textColor = esHoy ? COLORES.texto : COLORES.secundario;
-  nombre.lineLimit = 1;
-
-  const num = textoAlineado(h, String(dia.getDate()), true);
-  num.font = f.numero;
-  num.textColor = COLORES.texto;
-  num.lineLimit = 1;
-}
-
-function dibujarEvento(col, ev, ancho, f, lineasTitulo, compacto) {
-  const b = col.addStack();
-  b.layoutVertically();
-  b.size = new Size(ancho, 0);
-  b.setPadding(f.margen, 4, f.margen, 4);
-  b.cornerRadius = 6;
-  b.backgroundColor = new Color(ev.color.hex, 0.3);
-
-  const hora = textoAlineado(b, compacto ? ev.horaInicio : ev.hora, false);
-  hora.font = f.hora;
-  hora.textColor = ev.todoElDia ? COLORES.gris : COLORES.texto;
-  hora.lineLimit = 1;
-  hora.minimumScaleFactor = 0.6;
-
-  const titulo = textoAlineado(b, ev.titulo, false);
-  titulo.font = f.titulo;
-  titulo.textColor = COLORES.texto;
-  titulo.lineLimit = lineasTitulo;
-}
-
-function dibujarMas(col, extra, f) {
-  const t = textoAlineado(col, "+" + extra + " más", false);
-  t.font = f.hora;
-  t.textColor = COLORES.secundario;
-  t.lineLimit = 1;
-}
-
-function dibujarColumna(fila, dia, eventos, hoy, ancho, familia, op, f, compacto) {
-  const col = fila.addStack();
-  col.layoutVertically();
-  col.size = new Size(ancho, 0);
-  col.spacing = 3;
-  col.url = urlDelDia(dia);
-
-  dibujarEncabezado(col, dia, mismoDia(dia, hoy), ancho, f);
-  col.addSpacer(2);
-
-  const limite = Math.min(op.max, CAPACIDAD[familia] || CAPACIDAD.large);
-  const { visibles, extra } = recortar(eventos, limite);
-  const grande = familia === "large" || familia === "extraLarge";
-  const lineas = grande && visibles.length <= 4 ? 2 : 1;
-
-  for (const ev of visibles) dibujarEvento(col, ev, ancho, f, lineas, compacto);
-  if (extra > 0) dibujarMas(col, extra, f);
-
-  col.addSpacer(); // empuja todo hacia arriba; un día sin eventos queda como columna vacía
-}
-
-// El mediano tiene poca altura: letras y márgenes más chicos para que quepan 3 eventos.
-function fuentes(columnas, familia) {
-  const denso = columnas >= 5;
-  if (familia === "medium") {
-    return {
-      nombre: Font.mediumSystemFont(10),
-      numero: Font.boldSystemFont(15),
-      hora: Font.semiboldSystemFont(denso ? 8 : 9),
-      titulo: Font.systemFont(denso ? 10 : 11),
-      margen: 2,
-    };
+// Decide qué eventos caben en la columna y dónde va cada uno.
+function maquetarColumna(lista, anchoCol, altoMax, max, t) {
+  const bloques = [];
+  let y = t.altoEnc + 6;
+  for (let i = 0; i < lista.length && bloques.length < max; i++) {
+    const ev = lista[i];
+    const lineas = envolver(ev.titulo, anchoCol - 2 * t.bpad, t.titulo, t.lineas);
+    const h = t.bpad * 2 + t.hora * 1.3 + 1 + lineas.length * t.titulo * 1.25;
+    const reserva = i < lista.length - 1 ? t.altoMas : 0; // lugar para "+N más"
+    if (y + h + reserva > altoMax) break;
+    bloques.push({ ev, lineas, y, h });
+    y += h + t.sep;
   }
-  return {
-    nombre: Font.mediumSystemFont(denso ? 11 : 12),
-    numero: Font.boldSystemFont(denso ? 16 : 18),
-    hora: Font.semiboldSystemFont(denso ? 8 : 9.5),
-    titulo: Font.systemFont(denso ? 10 : 11.5),
-    margen: 3,
+  const extra = lista.length - bloques.length;
+  let masY = 0;
+  if (extra > 0) {
+    masY = y;
+    y += t.altoMas;
+  } else if (bloques.length) {
+    y -= t.sep;
+  }
+  return { bloques, extra, masY, alto: y };
+}
+
+function rellenar(tam, W, H) {
+  const e = Math.max(W / tam.width, H / tam.height);
+  const w = tam.width * e;
+  const h = tam.height * e;
+  return new Rect((W - w) / 2, (H - h) / 2, w, h);
+}
+
+function tamPantalla() {
+  const r = Device.screenResolution(); // píxeles
+  return { W: Math.round(Math.min(r.width, r.height)), H: Math.round(Math.max(r.width, r.height)), k: Device.screenScale() };
+}
+
+function dibujarFondo(dias, eventos, faltantes, hoy, op, foto) {
+  const { W, H, k } = tamPantalla();
+  const ctx = new DrawContext();
+  ctx.size = new Size(W, H);
+  ctx.opaque = true;
+  ctx.respectScreenScale = false;
+
+  const R = (x, y, w, h) => new Rect(x * k, y * k, w * k, h * k);
+  const caja = (r, radio, color) => {
+    const p = new Path();
+    p.addRoundedRect(r, radio * k, radio * k);
+    ctx.addPath(p);
+    ctx.setFillColor(color);
+    ctx.fillPath();
   };
-}
-
-function nota(w, texto) {
-  const t = w.addText(texto);
-  t.font = Font.systemFont(9);
-  t.textColor = COLORES.secundario;
-  t.lineLimit = 1;
-}
-
-function widgetSemana(familia, dias, eventos, faltantes, hoy, op) {
-  const w = new ListWidget();
-  w.backgroundColor = COLORES.fondo;
-  const pad = 10;
-  w.setPadding(pad, pad, pad, pad);
-  w.url = "calshow://";
-
-  const sep = dias.length >= 6 ? 3 : 4;
-  const ancho = Math.floor((anchoWidget(familia) - pad * 2 - sep * (dias.length - 1)) / dias.length);
-  const compacto = ancho < 50; // columnas muy angostas: solo la hora de inicio
-  const f = fuentes(dias.length, familia);
-
-  const fila = w.addStack();
-  fila.layoutHorizontally();
-  fila.topAlignContent();
-  fila.spacing = sep;
-  for (const dia of dias) {
-    dibujarColumna(fila, dia, eventosDelDia(eventos, dia), hoy, ancho, familia, op, f, compacto);
-  }
-
-  if (faltantes.length) nota(w, "No encontrado: " + faltantes.join(", "));
-  return w;
-}
-
-function widgetHoy(eventos, faltantes, hoy, op) {
-  const w = new ListWidget();
-  w.backgroundColor = COLORES.fondo;
-  const pad = 10;
-  w.setPadding(pad, pad, pad, pad);
-  w.url = urlDelDia(hoy);
-
-  const ancho = anchoWidget("small") - pad * 2;
-  const f = {
-    nombre: Font.mediumSystemFont(12),
-    numero: Font.boldSystemFont(18),
-    hora: Font.semiboldSystemFont(10),
-    titulo: Font.systemFont(12),
-    margen: 3,
+  const texto = (s, r, tam, peso, color, centrado) => {
+    const f = peso === 700 ? Font.boldSystemFont(tam * k) : peso === 600 ? Font.semiboldSystemFont(tam * k)
+      : peso === 500 ? Font.mediumSystemFont(tam * k) : Font.systemFont(tam * k);
+    ctx.setFont(f);
+    ctx.setTextColor(color);
+    if (centrado) ctx.setTextAlignedCenter();
+    else ctx.setTextAlignedLeft();
+    ctx.drawTextInRect(s, r);
   };
 
-  const col = w.addStack();
-  col.layoutVertically();
-  col.size = new Size(ancho, 0);
-  col.spacing = 3;
-
-  // Encabezado en una línea: "lun 7"
-  const h = col.addStack();
-  h.layoutHorizontally();
-  h.size = new Size(ancho, 0);
-  h.setPadding(3, 6, 3, 6);
-  h.cornerRadius = 8;
-  h.backgroundColor = COLORES.hoy;
-  h.centerAlignContent();
-  const nom = h.addText(DIAS_ABR[hoy.getDay()]);
-  nom.font = f.nombre;
-  nom.textColor = COLORES.texto;
-  h.addSpacer(4);
-  const num = h.addText(String(hoy.getDate()));
-  num.font = f.numero;
-  num.textColor = COLORES.texto;
-  h.addSpacer();
-
-  col.addSpacer(2);
-  const lista = eventosDelDia(eventos, hoy);
-  const { visibles, extra } = recortar(lista, Math.min(op.max, CAPACIDAD.small));
-  for (const ev of visibles) dibujarEvento(col, ev, ancho, f, 1, false);
-  if (extra > 0) dibujarMas(col, extra, f);
-  if (!lista.length) {
-    const t = textoAlineado(col, "Sin eventos", false);
-    t.font = f.titulo;
-    t.textColor = COLORES.secundario;
+  // Fondo: color y, si hay, la foto elegida (un poco oscurecida para leer mejor).
+  ctx.setFillColor(new Color(CONFIG.colorFondo));
+  ctx.fillRect(new Rect(0, 0, W, H));
+  if (foto) {
+    ctx.drawImageInRect(foto, rellenar(foto.size, W, H));
+    if (CONFIG.oscurecer > 0) {
+      ctx.setFillColor(new Color("#000000", CONFIG.oscurecer));
+      ctx.fillRect(new Rect(0, 0, W, H));
+    }
   }
 
-  if (faltantes.length) nota(col, "No encontrado: " + faltantes.join(", "));
-  w.addSpacer();
-  return w;
+  const Wp = W / k;
+  const Hp = H / k;
+  const margen = 14;
+  const pad = 10;
+  const n = dias.length;
+  const sepCol = n >= 6 ? 4 : 6;
+  const panelW = Wp - 2 * margen;
+  const anchoCol = (panelW - 2 * pad - sepCol * (n - 1)) / n;
+  const t = tipografia(anchoCol, n);
+  const altoMax = (Hp * op.alto) / 100 - 2 * pad;
+
+  const columnas = dias.map((d) => maquetarColumna(eventosDelDia(eventos, d), anchoCol, altoMax, op.max, t));
+  const altoContenido = Math.max(t.altoEnc, ...columnas.map((c) => c.alto));
+  const panelY = (Hp * op.y) / 100;
+  caja(R(margen, panelY, panelW, altoContenido + 2 * pad), 24, new Color(foto ? "#000000" : "#FFFFFF", foto ? 0.35 : 0.06));
+
+  dias.forEach((dia, i) => {
+    const x = margen + pad + i * (anchoCol + sepCol);
+    const y0 = panelY + pad;
+    const col = columnas[i];
+    const esHoy = mismoDia(dia, hoy);
+
+    // Encabezado: "lun" y el número debajo; hoy con fondo claro.
+    if (esHoy) caja(R(x, y0, anchoCol, t.altoEnc), 10, new Color("#FFFFFF", 0.2));
+    texto(DIAS_ABR[dia.getDay()], R(x, y0 + 6, anchoCol, t.nombre * 1.4), t.nombre, 500,
+      esHoy ? BLANCO : new Color("#FFFFFF", 0.7), true);
+    texto(String(dia.getDate()), R(x, y0 + 6 + t.nombre * 1.25, anchoCol, t.numero * 1.35), t.numero, 700, BLANCO, true);
+
+    // Eventos
+    const anchoTxt = anchoCol - 2 * t.bpad;
+    for (const b of col.bloques) {
+      const ev = b.ev;
+      const yb = y0 + b.y;
+      caja(R(x, yb, anchoCol, b.h), 8, new Color(ev.color.hex, 0.5));
+      const hora = cortar(t.compacto ? ev.horaInicio : ev.hora, anchoTxt, t.hora, true);
+      texto(hora, R(x + t.bpad, yb + t.bpad, anchoTxt, t.hora * 1.45), t.hora, 600, ev.todoElDia ? GRIS : BLANCO, false);
+      b.lineas.forEach((linea, j) => {
+        const yl = yb + t.bpad + t.hora * 1.3 + 1 + j * t.titulo * 1.25;
+        texto(linea, R(x + t.bpad, yl, anchoTxt + 4, t.titulo * 1.45), t.titulo, 400, BLANCO, false);
+      });
+    }
+    if (col.extra > 0) {
+      texto("+" + col.extra + " más", R(x + 2, y0 + col.masY + 1, anchoCol, t.altoMas), t.hora, 600, new Color("#FFFFFF", 0.7), false);
+    }
+  });
+
+  if (faltantes.length) {
+    const yN = panelY + altoContenido + 2 * pad + 6;
+    texto(cortar("No encontrado: " + faltantes.join(", "), panelW, 11), R(margen + 4, yN, panelW, 16), 11, 400, new Color("#FFFFFF", 0.7), false);
+  }
+  return ctx.getImage();
 }
 
-// Pantalla de bloqueo: eventos de hoy que aún no terminan.
-function pendientesDeHoy(eventos, hoy, ahora) {
-  return eventosDelDia(eventos, hoy).filter((ev) => ev.todoElDia || ev.fin > ahora);
+// ---------------------------------------------------------------
+// Foto de fondo (opcional)
+// ---------------------------------------------------------------
+
+function rutaFoto() {
+  const fm = FileManager.local();
+  return fm.joinPath(fm.documentsDirectory(), ARCHIVO_FOTO);
 }
 
-function widgetBloqueo(familia, eventos, hoy, ahora) {
-  const w = new ListWidget();
-  w.url = urlDelDia(hoy);
-  const lista = pendientesDeHoy(eventos, hoy, ahora);
-
-  if (familia === "accessoryInline") {
-    const ev = lista.find((e) => !e.todoElDia) || lista[0];
-    w.addText(ev ? (ev.todoElDia ? "" : ev.horaInicio + " ") + ev.titulo : "Sin eventos hoy");
-    return w;
-  }
-
-  if (familia === "accessoryCircular") {
-    w.addAccessoryWidgetBackground = true;
-    const n = w.addText(String(lista.length));
-    n.font = Font.boldSystemFont(22);
-    n.centerAlignText();
-    const t = w.addText(DIAS_ABR[hoy.getDay()]);
-    t.font = Font.systemFont(10);
-    t.centerAlignText();
-    return w;
-  }
-
-  // accessoryRectangular: encabezado + hasta 2 eventos, primero los que tienen hora.
-  // Los que no caben se cuentan en el encabezado ("· +3").
-  const ordenados = lista.filter((e) => !e.todoElDia).concat(lista.filter((e) => e.todoElDia));
-  const visibles = ordenados.slice(0, 2);
-  const extra = ordenados.length - visibles.length;
-  const enc = w.addText(DIAS_ABR[hoy.getDay()] + " " + hoy.getDate() + (extra > 0 ? "  · +" + extra : ""));
-  enc.font = Font.boldSystemFont(13);
-  enc.lineLimit = 1;
-
-  if (!lista.length) {
-    const t = w.addText("Sin más eventos hoy");
-    t.font = Font.systemFont(12);
-    t.textOpacity = 0.7;
-  }
-  for (const ev of visibles) {
-    const t = w.addText((ev.todoElDia ? "Todo el día" : ev.horaInicio) + "  " + ev.titulo);
-    t.font = Font.systemFont(12);
-    t.lineLimit = 1;
-  }
-  w.addSpacer();
-  return w;
+function cargarFoto() {
+  const fm = FileManager.local();
+  return fm.fileExists(rutaFoto()) ? fm.readImage(rutaFoto()) : null;
 }
 
-function widgetError(mensaje) {
-  const w = new ListWidget();
-  w.backgroundColor = COLORES.fondo;
-  const t = w.addText(mensaje);
-  t.font = Font.systemFont(12);
-  t.textColor = COLORES.texto;
-  return w;
+// Guarda la foto ya recortada al tamaño de la pantalla: así el atajo usa menos memoria.
+async function elegirFoto() {
+  const original = await Photos.fromLibrary();
+  const { W, H } = tamPantalla();
+  const ctx = new DrawContext();
+  ctx.size = new Size(W, H);
+  ctx.opaque = true;
+  ctx.respectScreenScale = false;
+  ctx.drawImageInRect(original, rellenar(original.size, W, H));
+  FileManager.local().write(rutaFoto(), Data.fromJPEG(ctx.getImage()));
 }
 
 // ---------------------------------------------------------------
@@ -537,6 +493,7 @@ function eventosDeEjemplo(desde, hasta) {
       ev(personal, "Almuerzo con Diego", a(d, 13, 0), a(d, 14, 0)),
       ev(trabajo, "Revisión del presupuesto trimestral con finanzas y operaciones", a(d, 15, 0), a(d, 16, 30)),
       ev(personal, "Gimnasio 💪", a(d, 19, 0), a(d, 20, 0)),
+      ev(familia, "Llamar a la abuela", a(d, 21, 0), a(d, 21, 30)),
     ],
     () => [], // día sin eventos
     (d) => [
@@ -563,53 +520,46 @@ function eventosDeEjemplo(desde, hasta) {
 // Principal
 // ---------------------------------------------------------------
 
-async function presentar(w, familia) {
-  const metodos = {
-    small: "presentSmall",
-    medium: "presentMedium",
-    large: "presentLarge",
-    extraLarge: "presentExtraLarge",
-    accessoryRectangular: "presentAccessoryRectangular",
-    accessoryInline: "presentAccessoryInline",
-    accessoryCircular: "presentAccessoryCircular",
-  };
-  const m = metodos[familia];
-  if (m && typeof w[m] === "function") await w[m]();
-  else await w.presentLarge();
+async function generar(op) {
+  const hoy = inicioDelDia(new Date());
+  const dias = fechasAMostrar(op.dias, hoy);
+  const { eventos, faltantes } = await cargarEventos(dias[0], sumarDias(dias[dias.length - 1], 1), op);
+  return dibujarFondo(dias, eventos, faltantes, hoy, op, cargarFoto());
+}
+
+// Para el atajo: la imagen en base64 (el atajo la decodifica y la pone de fondo).
+function entregar(img) {
+  const datos = Data.fromJPEG(img);
+  try {
+    const fm = FileManager.iCloud();
+    fm.write(fm.joinPath(fm.documentsDirectory(), ARCHIVO_SALIDA), datos);
+  } catch (e) {
+    // Sin iCloud Drive: el atajo igual recibe la imagen.
+  }
+  Script.setShortcutOutput(datos.toBase64String());
+}
+
+async function menu(op) {
+  const hayFoto = FileManager.local().fileExists(rutaFoto());
+  const a = new Alert();
+  a.title = "Calendario en la pantalla de bloqueo";
+  a.message = "Para cambiar el fondo solo, ejecuta este script desde un atajo con \"Run Script\". Las instrucciones están en el README.";
+  a.addAction("Vista previa");
+  a.addAction(hayFoto ? "Cambiar foto de fondo" : "Elegir foto de fondo");
+  if (hayFoto) a.addDestructiveAction("Quitar foto de fondo");
+  a.addCancelAction("Cancelar");
+  const i = await a.presentSheet();
+  if (i === -1) return;
+  if (i === 1) await elegirFoto();
+  if (i === 2) FileManager.local().remove(rutaFoto());
+  await QuickLook.present(await generar(op), true);
 }
 
 async function main() {
-  const op = leerParametros(args.widgetParameter);
-  const familia = config.runsInWidget ? config.widgetFamily || "medium" : CONFIG.vistaPrevia;
-  const ahora = new Date();
-  const hoy = inicioDelDia(ahora);
-  let w;
-
-  try {
-    if (familia === "small" || familia.indexOf("accessory") === 0) {
-      const { eventos, faltantes } = await cargarEventos(hoy, sumarDias(hoy, 1), op);
-      w = familia === "small" ? widgetHoy(eventos, faltantes, hoy, op) : widgetBloqueo(familia, eventos, hoy, ahora);
-    } else {
-      const dias = fechasAMostrar(op.dias, hoy);
-      const desde = dias[0];
-      const hasta = sumarDias(dias[dias.length - 1], 1);
-      const { eventos, faltantes } = await cargarEventos(desde, hasta, op);
-      w = widgetSemana(familia, dias, eventos, faltantes, hoy, op);
-    }
-  } catch (e) {
-    console.error(e);
-    const msg = String(e && e.message ? e.message : e);
-    w = widgetError(
-      /permiso|permission|access|denied|autoriz/i.test(msg)
-        ? "Abre el script en Scriptable y permite el acceso al calendario."
-        : "Error: " + msg
-    );
-  }
-
-  w.refreshAfterDate = new Date(Date.now() + CONFIG.refrescoMin * 60 * 1000);
-
-  if (config.runsInWidget) Script.setWidget(w);
-  else await presentar(w, familia);
+  const op = leerParametros(args.shortcutParameter || args.widgetParameter);
+  const enApp = config.runsInApp && !config.runsWithSiri;
+  if (enApp) await menu(op);
+  else entregar(await generar(op)); // un error aquí detiene el atajo y no cambia el fondo
   Script.complete();
 }
 
