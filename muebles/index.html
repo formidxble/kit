@@ -109,6 +109,10 @@ select{background:var(--s3);border:0;border-radius:8px;height:34px;padding:0 8px
 .act svg{color:var(--ac)}
 .pill{height:30px;padding:0 10px;border-radius:15px;background:var(--s3);font-size:12px;color:var(--mu)}
 .pill.on{background:rgba(10,132,255,.2);color:var(--ac);font-weight:600}
+.pill:disabled{opacity:.35}
+.lockb{width:30px;height:30px;border-radius:15px;display:grid;place-items:center;background:var(--s3);color:var(--mu);flex:none}
+.lockb.on{background:rgba(255,159,10,.2);color:#ff9f0a}
+.num.locked input{color:#ff9f0a}
 .sizes{display:flex;flex-direction:column;gap:4px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 14px;border-radius:10px;background:var(--s3);font-size:14px;font-weight:550}
@@ -351,7 +355,7 @@ function normalize(p) {
 
 function fixNode(n) {
   n.id ||= uid(); n.children ||= []; n.size ??= null; n.split ??= null;
-  n.sepMat ??= null; n.sepVirtual ??= false; n.sepSetback ??= 0; n.front ??= null; n.rod ??= false; n.rodZ ??= null;
+  n.sepMat ??= null; n.sepVirtual ??= false; n.sepSetback ??= 0; n.front ??= null; n.rod ??= false; n.rodZ ??= null; n.lock ??= false;
   if (!n.split) n.children = [];
   n.children.forEach(fixNode);
   return n;
@@ -359,7 +363,7 @@ function fixNode(n) {
 
 const node = (o = {}) => ({
   id: uid(), size: null, split: null, children: [], sepMat: null, sepVirtual: false,
-  sepSetback: 0, front: null, rod: false, rodZ: null, ...o,
+  sepSetback: 0, front: null, rod: false, rodZ: null, lock: false, ...o,
 });
 
 const matById = (p, id) => p.materials.find(m => m.id === id) || p.materials[0];
@@ -477,6 +481,7 @@ function removeSeparator(n, i, sepThickness = 0) {
   if (!a || !b) return;
   const keep = (!a.split && !a.front && !a.rod) ? b : a;
   keep.size = a.size != null && b.size != null ? a.size + b.size + sepThickness : null;
+  keep.lock = false;
   n.children.splice(i, 2, keep);
   if (n.children.length === 1) collapse(n);
 }
@@ -644,14 +649,16 @@ function buildMueble(m, P) {
       if (over > 0.5) {
         // no caben: se descuenta del espacio de arriba (o del último a la derecha); el de abajo conserva su medida
         warnings.push('Las medidas fijas superan el espacio disponible');
-        const order = axis === 'z' ? sizes.map((_, i) => i) : sizes.map((_, i) => k - 1 - i);
+        const idx = axis === 'z' ? sizes.map((_, i) => i) : sizes.map((_, i) => k - 1 - i);
+        const order = [...idx.filter(i => !n.children[i].lock), ...idx.filter(i => n.children[i].lock)]; // los bloqueados, al final
         for (const i of order) { const d = Math.min(sizes[i], over); sizes[i] -= d; over -= d; if (over <= 0) break; }
       } else if (over < -0.5) {
         const free = -over;
-        if (axis === 'x') sizes[k - 1] += free;           // divisiones: el último a la derecha absorbe
+        const open = n.children.map((ch, i) => ch.lock ? -1 : i).filter(i => i >= 0);
+        if (axis === 'x') sizes[open.length ? open[open.length - 1] : k - 1] += free; // divisiones: el último sin candado absorbe
         else if (!s) gap = free;                          // cajonera: hueco libre arriba
         else if (free > s + 10) { gap = free - s; gapSep = true; } // repisa que cierra el espacio de arriba
-        else sizes[0] += free;                            // sobra menos que una repisa: lo toma el de arriba
+        else sizes[open.length ? open[0] : 0] += free;    // sobra menos que una repisa: lo toma el de arriba sin candado
       }
       L.gap = gap; L.gapSep = gapSep;
       L.sizes = sizes; L.axis = axis; L.sep = s;
@@ -1228,8 +1235,9 @@ class Iso {
       c.setLineDash([]);
     }
 
-    this.drawHandles(st);
     if (st.labels) this.drawLabels(st);
+    if (st.tags) this.drawTags(st.tags);
+    this.drawHandles(st);
     if (st.dims) for (const g of this.groups) this.drawDims(g);
     if (st.drag) this.drawDrag(st.drag);
   }
@@ -1276,9 +1284,27 @@ class Iso {
     return w;
   }
 
+  // etiquetas de las partes de la columna seleccionada: "2 · Colgador · 1008"
+  drawTags(tags) {
+    const c = this.ctx;
+    for (const t of tags) {
+      const pts = t.face.map(p => this.S(p));
+      const wpx = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), hpx = Math.hypot(pts[3][0] - pts[0][0], pts[3][1] - pts[0][1]);
+      if (hpx < 12 || wpx < 30) continue;
+      c.font = '600 12px -apple-system,system-ui,sans-serif';
+      const fits = txt => c.measureText(txt).width + 14 <= Math.max(wpx, 90);
+      const txt = fits(t.text) ? t.text : t.short;
+      // a la izquierda de la cara (los tiradores van al centro de cada línea)
+      const L0 = [(pts[0][0] + pts[3][0]) / 2, (pts[0][1] + pts[3][1]) / 2], R0 = [(pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2];
+      const u = Math.min(0.5, (c.measureText(txt).width / 2 + 14) / wpx);
+      const cx = L0[0] + (R0[0] - L0[0]) * u, cy = L0[1] + (R0[1] - L0[1]) * u;
+      this.pill(cx, cy, txt, { bold: true, size: 12, bg: t.on ? '#0a84ff' : t.free ? 'rgba(48,48,52,.9)' : 'rgba(10,40,80,.92)', fg: t.free ? '#cfcfd4' : '#fff' });
+    }
+  }
+
   drawLabels(st) {
     for (const s of this.spaces) {
-      if (s.hidden) continue;
+      if (s.hidden || s.noLabel) continue;
       const pts = s.face.map(p => this.S(p));
       const cx = pts.reduce((a, p) => a + p[0], 0) / 4, cy = pts.reduce((a, p) => a + p[1], 0) / 4;
       const wpx = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), hpx = Math.abs(pts[3][1] - pts[0][1]);
@@ -1513,6 +1539,8 @@ const ICONS = {
   rotL: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   rotR: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
   ghost: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4"/><path d="m2 2 20 20"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   ruler: '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
@@ -1767,8 +1795,8 @@ function rebuild() {
   let ox = 0;
   for (const m of list) {
     const b = builds.get(m.id);
-    const covered = new Set();
-    walk(m.root, (n, parent) => { if (n.front || (parent && covered.has(parent.id))) covered.add(n.id); });
+    const covered = new Set(), num = new Map();
+    walk(m.root, (n, parent, i) => { if (n.front || (parent && covered.has(parent.id))) covered.add(n.id); if (parent) num.set(n.id, (n.lock ? '🔒' : '') + (i + 1)); });
     for (const p of b.pieces) {
       const bx = p.box;
       items.push({ ...p, box: [bx[0] + ox, bx[1], bx[2], bx[3] + ox, bx[4], bx[5]], color: p.color || mat(p.mat).color });
@@ -1776,7 +1804,7 @@ function rebuild() {
     for (const s of b.spaces) {
       const bx = s.box;
       spaces.push({ ...s, box: { ...bx, x0: bx.x0 + ox, x1: bx.x1 + ox }, covered: covered.has(s.nid),
-        label: (s.free ? 'Libre · ' : '') + `${fmt(bx.x1 - bx.x0)} × ${fmt(bx.z1 - bx.z0)}` });
+        label: (s.free ? 'Libre · ' : num.has(s.nid) ? num.get(s.nid) + ' · ' : '') + `${fmt(bx.x1 - bx.x0)} × ${fmt(bx.z1 - bx.z0)}` });
     }
     for (const h of b.handles) handles.push({ ...h, a: [h.a[0] + ox, h.a[1], h.a[2]], b: [h.b[0] + ox, h.b[1], h.b[2]] });
     groups.push({ mid: m.id, ox, W: m.W, H: m.H, D: m.D, label: view.all ? m.name + (m.qty > 1 ? ` ×${m.qty}` : '') : null, active: m.id === P.active });
@@ -1808,11 +1836,41 @@ function viewState(extra = {}) {
 }
 
 let raf = 0, dragState = null;
+// Columna enfocada: el nodo dividido seleccionado o el que contiene lo seleccionado.
+// Sus partes se numeran en el dibujo igual que en la lista del panel.
+function focusTags() {
+  const m = curM();
+  if (!view.dims || !m || !sel || sel.mid !== m.id) return null;
+  const b = builds.get(m.id);
+  const piece = sel.pid ? b.pieces.find(p => p.id === sel.pid) : null;
+  const f = find(m.root, piece ? piece.nid : sel.nid);
+  if (!f) return null;
+  let F = f.node, cur = null;
+  const sep = piece && (piece.role === 'shelf' || piece.role === 'divider');
+  if (!sep && (!F.split || piece)) { cur = F; F = f.parent; }
+  if (!F?.split) return null;
+  const L = b.layout.get(F.id), ox = offsetOf(m.id), yb = iso.ab[1] > 0;
+  const face = bx => { const y = yb ? bx.y1 : bx.y0; return [iso.P(bx.x0 + ox, y, bx.z0), iso.P(bx.x1 + ox, y, bx.z0), iso.P(bx.x1 + ox, y, bx.z1), iso.P(bx.x0 + ox, y, bx.z1)]; };
+  const tags = F.children.map((ch, i) => {
+    const size = fmt(L.sizes?.[i] ?? 0);
+    const lk = ch.lock ? '🔒 ' : '';
+    return { face: face(b.layout.get(ch.id).box), text: `${lk}${i + 1} · ${nodeName(ch, F)} · ${size}`, short: `${lk}${i + 1} · ${size}`, on: ch === cur };
+  });
+  if (L.gap > 0) {
+    const bx = L.box;
+    tags.push({ face: face({ ...bx, z0: bx.z1 - L.gap }), text: `Libre · ${fmt(L.gap)}`, short: fmt(L.gap), free: true });
+  }
+  const skip = new Set();
+  walk(F, x => skip.add(x.id));
+  return { tags, skip, mid: m.id };
+}
+
 function draw() {
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(() => {
-    for (const s of iso.spaces) s.hidden = s.covered && view.fronts === 'closed';
-    iso.draw(viewState({ drag: dragState }));
+    const ft = focusTags();
+    for (const s of iso.spaces) { s.hidden = s.covered && view.fronts === 'closed'; s.noLabel = !!ft && s.mid === ft.mid && ft.skip.has(s.nid); }
+    iso.draw(viewState({ drag: dragState, tags: ft?.tags }));
   });
 }
 
@@ -1881,6 +1939,7 @@ cv.addEventListener('pointermove', e => {
   const dx = p[0] - g.x0, dy = p[1] - g.y0;
   if (!g.moved && Math.hypot(dx, dy) > (e.pointerType === 'mouse' ? 3 : 8)) g.moved = true;
   if (!g.moved) return;
+  if (g.drag?.kind === 'locked') { if (!g.drag.told) { g.drag.told = true; toast('Medida con candado: ábrelo para cambiarla'); } return; }
   if (g.drag) { (g.drag.kind === 'rod' ? dragRod : dragSep)(g.drag, dx, dy, p); return; }
   iso.panX = g.px + dx; iso.panY = g.py + dy;
   cv.style.cursor = 'grabbing';
@@ -1891,7 +1950,7 @@ function endPointer(e) {
   pts.delete(e.pointerId);
   if (!g) return;
   if (g.type === 'press') {
-    if (g.drag && g.moved) { dragState = null; commit(); }
+    if (g.drag && g.moved) { dragState = null; if (g.drag.kind === 'locked') draw(); else commit(); }
     else if (!g.moved) choose(g.hit);
     else draw();
   }
@@ -1937,7 +1996,13 @@ function prepDrag(h) {
   }
   if (!L?.sizes) return null;
   const virtual = L.sep === 0;
-  return { kind: 'sep', key: h.key, mid: m.id, nid: h.nid, i: h.i, axis: L.axis, a0: h.i < 0 ? L.gap : L.sizes[h.i], b0: L.sizes[h.i + 1], dir: iso.axisDir(L.axis),
+  // un espacio con candado no cambia: se mueve entero y el ajuste lo toma el siguiente sin candado
+  const n = f.node, lk = j => !!n.children[j]?.lock;
+  let ia = h.i, ib = h.i + 1;
+  while (ia >= 0 && lk(ia)) ia--;
+  while (ib < n.children.length && lk(ib)) ib++;
+  if ((ia < 0 && !(L.gap > 0)) || ib >= n.children.length) return { kind: 'locked', key: h.key };
+  return { kind: 'sep', key: h.key, mid: m.id, nid: h.nid, i: h.i, ia, ib, axis: L.axis, a0: ia < 0 ? L.gap : L.sizes[ia], b0: L.sizes[ib], dir: iso.axisDir(L.axis),
     virtual, pid: virtual ? null : m.id + ':sep-' + h.nid + '-' + h.i };
 }
 
@@ -1949,12 +2014,12 @@ function dragSep(d, dx, dy, at) {
   if (!n) return;
   const sgn = d.axis === 'z' ? -1 : 1;
   const min = d.virtual ? 60 : 20, tot = d.a0 + d.b0;
-  const a = Math.max(d.i < 0 ? 0 : min, Math.min(tot - min, snapTo(d.a0 + sgn * along(d, dx, dy))));
+  const a = Math.max(d.ia < 0 ? 0 : min, Math.min(tot - min, snapTo(d.a0 + sgn * along(d, dx, dy))));
   const b = tot - a;
-  if (d.i >= 0) n.children[d.i].size = a;
-  n.children[d.i + 1].size = b;
+  if (d.ia >= 0) n.children[d.ia].size = a;
+  n.children[d.ib].size = b;
   sel = d.pid && builds.get(d.mid).pieces.some(p => p.id === d.pid) ? { mid: d.mid, pid: d.pid, nid: d.nid } : { mid: d.mid, nid: d.nid };
-  dragState = { at, text: d.axis === 'z' ? `↑ ${d.i < 0 ? 'libre ' : ''}${fmt(a)}   ↓ ${fmt(b)}` : `${fmt(a)}  |  ${fmt(b)}` };
+  dragState = { at, text: d.axis === 'z' ? `↑ ${d.ia < 0 ? 'libre ' : ''}${fmt(a)}   ↓ ${fmt(b)}` : `${fmt(a)}  |  ${fmt(b)}` };
   rebuild();
   draw();
 }
@@ -2236,6 +2301,17 @@ function actBtn(ic, label, run, disabled) {
   return h('button', { class: 'act', disabled, onclick: run }, icon(ic, 22), h('span', {}, label));
 }
 
+// candado: fija la medida actual; no cambia al arrastrar, con Igualar ni al cambiar el mueble
+function lockBtn(n, cur) {
+  return h('button', { class: 'lockb' + (n.lock ? ' on' : ''), title: n.lock ? 'Medida con candado: toca para abrir' : 'Poner candado a esta medida', 'aria-label': n.lock ? 'Quitar candado' : 'Poner candado',
+    onclick: () => { n.lock = !n.lock; if (n.lock) n.size = Math.round(cur); commit(); toast(n.lock ? `Candado: ${fmt(Math.round(cur))} mm` : 'Candado abierto'); } }, icon(n.lock ? 'lock' : 'unlock', 16));
+}
+function sizeNum(n, cur, onset) {
+  const el = num(cur, onset, { min: 10, max: 6000 });
+  if (n.lock) { el.classList.add('locked'); el.querySelector('input').disabled = true; }
+  return el;
+}
+
 function sizeSection(m, n, parent, index, b) {
   const PL = b.layout.get(parent.id);
   const cur = PL.sizes ? PL.sizes[index] : 0;
@@ -2243,9 +2319,10 @@ function sizeSection(m, n, parent, index, b) {
   const k = parent.children.length;
   const move = d => { const j = index + d; [parent.children[index], parent.children[j]] = [parent.children[j], parent.children[index]]; commit(); };
   return section(isH ? 'Alto del espacio' : 'Ancho del espacio',
-    h('div', { class: 'row' }, h('span', { class: 'lbl' }, n.size == null ? 'Automático' : 'Fijo'),
-      h('div', { class: 'ctl' }, num(cur, v => { n.size = v; commit(); }, { min: 10, max: 6000 }),
-        h('button', { class: 'pill' + (n.size == null ? ' on' : ''), onclick: () => { n.size = n.size == null ? Math.round(cur) : null; commit(); } }, 'Auto'))),
+    h('div', { class: 'row' }, h('span', { class: 'lbl' }, n.lock ? 'Con candado' : n.size == null ? 'Automático' : 'Fijo'),
+      h('div', { class: 'ctl' }, sizeNum(n, cur, v => { n.size = v; commit(); }),
+        h('button', { class: 'pill' + (n.size == null ? ' on' : ''), disabled: n.lock, onclick: () => { n.size = n.size == null ? Math.round(cur) : null; commit(); } }, 'Auto'),
+        lockBtn(n, cur))),
     h('div', { class: 'btns' },
       h('button', { class: 'btn', disabled: index === 0, onclick: () => move(-1) }, icon(isH ? 'up1' : 'left1', 16), isH ? 'Subir' : 'Izquierda'),
       h('button', { class: 'btn', disabled: index === k - 1, onclick: () => move(1) }, icon(isH ? 'down1' : 'right1', 16), isH ? 'Bajar' : 'Derecha'),
@@ -2266,17 +2343,18 @@ function splitSections(m, n, sepIndex) {
     !virt ? row('Retranqueo delantero', num(n.sepSetback, v => { n.sepSetback = v; commit(); }, { max: 300 })) : null,
     h('div', { class: 'sizes' }, n.children.map((ch, i) => h('div', { class: 'row' },
       h('button', { class: 'lbl link', onclick: () => { sel = { mid: m.id, nid: ch.id }; draw(); renderPanel(); } }, (virt ? `${unit} ${i + 1}` : `${i + 1} · ${nodeName(ch, n)}`) + (isH && i === 0 ? ' (arriba)' : '')),
-      h('div', { class: 'ctl' }, num(sizes[i], v => { ch.size = v; commit(); }, { min: 10, max: 6000 }),
-        h('button', { class: 'pill' + (ch.size == null ? ' on' : ''), onclick: () => { ch.size = ch.size == null ? Math.round(sizes[i]) : null; commit(); } }, 'Auto'))))),
+      h('div', { class: 'ctl' }, sizeNum(ch, sizes[i], v => { ch.size = v; commit(); }),
+        h('button', { class: 'pill' + (ch.size == null ? ' on' : ''), disabled: ch.lock, onclick: () => { ch.size = ch.size == null ? Math.round(sizes[i]) : null; commit(); } }, 'Auto'),
+        lockBtn(ch, sizes[i]))))),
     L.gap > 0 ? h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Libre arriba'),
       h('div', { class: 'ctl' }, h('b', {}, fmt(L.gap) + ' mm'),
         h('button', { class: 'pill', title: 'El espacio de arriba crece hasta ocupar el hueco', onclick: () => { n.children[0].size = null; commit(); } }, 'Ocupar'))) : null,
     h('div', { class: 'btns' },
-      h('button', { class: 'btn', onclick: () => { n.children.forEach(c => { c.size = null; }); commit(); } }, 'Igualar'),
+      h('button', { class: 'btn', title: 'Reparte el espacio entre los que no tienen candado', onclick: () => { n.children.forEach(c => { if (!c.lock) c.size = null; }); commit(); } }, 'Igualar'),
       sepIndex != null ? h('button', { class: 'btn', onclick: () => { removeSeparator(n, sepIndex, L.sep); sel = { mid: m.id, nid: n.id }; commit(); } }, isH ? 'Quitar esta repisa' : 'Quitar esta división') : null,
       h('button', { class: 'btn danger', onclick: () => { clearNode(n); sel = { mid: m.id, nid: n.id }; commit(); } }, 'Quitar todo')),
     h('p', { class: 'muted small' }, (virt ? 'Arrastra la junta entre dos cajones (agarradera azul) para cambiar sus alturas.' : `Arrastra ${isH ? 'una repisa' : 'una división'} (agarradera azul) para moverla.`)
-      + (isH ? ' Si todas las medidas son fijas, lo que sobra queda libre arriba.' : '')),
+      + (isH ? ' Si todas las medidas son fijas, lo que sobra queda libre arriba.' : '') + ' Con el candado, esa medida no cambia.'),
   ));
   return out;
 }
