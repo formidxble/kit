@@ -351,7 +351,7 @@ function normalize(p) {
 
 function fixNode(n) {
   n.id ||= uid(); n.children ||= []; n.size ??= null; n.split ??= null;
-  n.sepMat ??= null; n.sepVirtual ??= false; n.sepSetback ??= 0; n.front ??= null; n.rod ??= false;
+  n.sepMat ??= null; n.sepVirtual ??= false; n.sepSetback ??= 0; n.front ??= null; n.rod ??= false; n.rodZ ??= null;
   if (!n.split) n.children = [];
   n.children.forEach(fixNode);
   return n;
@@ -359,7 +359,7 @@ function fixNode(n) {
 
 const node = (o = {}) => ({
   id: uid(), size: null, split: null, children: [], sepMat: null, sepVirtual: false,
-  sepSetback: 0, front: null, rod: false, ...o,
+  sepSetback: 0, front: null, rod: false, rodZ: null, ...o,
 });
 
 const matById = (p, id) => p.materials.find(m => m.id === id) || p.materials[0];
@@ -447,6 +447,7 @@ function setChildCount(n, count) {
 
 // Quita la repisa/división i (entre los hijos i e i+1): el hijo i se queda con el espacio de ambos.
 function removeSeparator(n, i, sepThickness = 0) {
+  if (i < 0) { if (n.children[0]) n.children[0].size = null; return; }
   const a = n.children[i], b = n.children[i + 1];
   if (!a || !b) return;
   const keep = (!a.split && !a.front && !a.rod) ? b : a;
@@ -535,7 +536,7 @@ function buildMueble(m, P) {
   const cm = mat(c.mat), t = cm.t;
   const W = m.W, H = m.H, D = m.D;
   const overlay = c.fronts === 'overlay';
-  const pieces = [], spaces = [], layout = new Map(), hw = [], warnings = [];
+  const pieces = [], spaces = [], layout = new Map(), hw = [], warnings = [], handles = [];
 
   // espesor máximo de frentes: con frentes sobrepuestos la caja retrocede ese espesor
   let tfMax = 0;
@@ -590,9 +591,11 @@ function buildMueble(m, P) {
   const ext = th => ({ t: th, ext: true });
   const rootBox = { x0: t, x1: W - t, y0: cy0, y1: yIn, z0: zb, z1: zt };
   const rootBounds = { l: ext(t), r: ext(t), b: ext(c.bottom ? t : 0), t: ext(c.top ? t : 0) };
-  layoutNode(m.root, rootBox, rootBounds);
+  layoutNode(m.root, rootBox, rootBounds, false);
 
-  function layoutNode(n, box, bounds) {
+  // covered: algún antepasado tiene frente (puerta) que tapa este espacio
+  function layoutNode(n, box, bounds, covered) {
+    const here = covered || !!n.front;
     const fm = n.front ? mat(n.front.mat || c.frontMat) : null;
     // con frente embutido el interior empieza detrás del frente
     const iy0 = box.y0 + (fm && !overlay ? fm.t : 0);
@@ -610,24 +613,43 @@ function buildMueble(m, P) {
       const avail = extent - s * (k - 1);
       let fixed = 0, autos = 0;
       n.children.forEach(ch => { if (ch.size != null) fixed += +ch.size; else autos++; });
-      let sizes;
-      if (autos) {
-        const a = (avail - fixed) / autos;
-        if (a < 0) warnings.push('Las medidas fijas superan el espacio disponible');
-        sizes = n.children.map(ch => ch.size != null ? +ch.size : Math.max(0, a));
-      } else {
-        // todas fijas: el último absorbe la diferencia
-        sizes = n.children.map(ch => +ch.size);
-        sizes[k - 1] = avail - (fixed - sizes[k - 1]);
-        if (sizes[k - 1] < 0) { warnings.push('Las medidas fijas superan el espacio disponible'); sizes[k - 1] = 0; }
+      const a = autos ? Math.max(0, (avail - fixed) / autos) : 0;
+      const sizes = n.children.map(ch => ch.size != null ? Math.max(0, +ch.size) : a);
+      let over = sizes.reduce((t, v) => t + v, 0) - avail, gap = 0, gapSep = false;
+      if (over > 0.5) {
+        // no caben: se descuenta del espacio de arriba (o del último a la derecha); el de abajo conserva su medida
+        warnings.push('Las medidas fijas superan el espacio disponible');
+        const order = axis === 'z' ? sizes.map((_, i) => i) : sizes.map((_, i) => k - 1 - i);
+        for (const i of order) { const d = Math.min(sizes[i], over); sizes[i] -= d; over -= d; if (over <= 0) break; }
+      } else if (over < -0.5) {
+        const free = -over;
+        if (axis === 'x') sizes[k - 1] += free;           // divisiones: el último a la derecha absorbe
+        else if (!s) gap = free;                          // cajonera: hueco libre arriba
+        else if (free > s + 10) { gap = free - s; gapSep = true; } // repisa que cierra el espacio de arriba
+        else sizes[0] += free;                            // sobra menos que una repisa: lo toma el de arriba
       }
+      L.gap = gap; L.gapSep = gapSep;
       L.sizes = sizes; L.axis = axis; L.sep = s;
       const between = { t: s, ext: false };
+      // tirador para arrastrar: canto delantero de la repisa, o la junta entre cajones
+      const yF = s > 0 ? iy0 + (+n.sepSetback || 0) : (overlay ? cy0 - tfMax : iy0);
+      const handle = (i, a, b) => handles.push({ key: 'h-' + n.id + '-' + i, kind: 'sep', mid: m.id, nid: n.id, i, axis, virtual: s === 0, covered: s > 0 ? here : covered, a, b });
       if (axis === 'z') {
         let cur = box.z1;
+        if (gap > 0) {
+          // espacio libre arriba: lo que sobra cuando todas las medidas son fijas
+          const zg = box.z1 - gap;
+          spaces.push({ nid: n.id, mid: m.id, box: { ...inner, z0: zg, z1: box.z1 }, free: true });
+          handle(-1, [box.x0, yF, zg - s / 2], [box.x1, yF, zg - s / 2]);
+          if (gapSep) add({ key: 'sep-' + n.id + '--1', role: 'shelf', name: 'Repisa', mat: n.sepMat || c.mat, nid: n.id, sepIndex: -1,
+            box: [box.x0, iy0 + (+n.sepSetback || 0), zg - s, box.x1, box.y1, zg], thin: 'z', grain: 'x', bands: ['y0'] });
+          cur = zg - s;
+        }
+        const topB = gap > 0 ? (s ? between : { t: 0, ext: false }) : bounds.t;
         n.children.forEach((ch, i) => {
           const z1 = cur, z0 = cur - sizes[i];
-          layoutNode(ch, { ...inner, z0, z1 }, { ...bounds, t: i === 0 ? bounds.t : between, b: i === k - 1 ? bounds.b : between });
+          layoutNode(ch, { ...inner, z0, z1 }, { ...bounds, t: i === 0 ? topB : between, b: i === k - 1 ? bounds.b : between }, here);
+          if (i < k - 1) handle(i, [box.x0, yF, z0 - s / 2], [box.x1, yF, z0 - s / 2]);
           if (i < k - 1 && s > 0) {
             add({ key: 'sep-' + n.id + '-' + i, role: 'shelf', name: 'Repisa', mat: n.sepMat || c.mat, nid: n.id, sepIndex: i,
               box: [box.x0, iy0 + (+n.sepSetback || 0), z0 - s, box.x1, box.y1, z0], thin: 'z', grain: 'x', bands: ['y0'] });
@@ -638,7 +660,8 @@ function buildMueble(m, P) {
         let cur = box.x0;
         n.children.forEach((ch, i) => {
           const x0 = cur, x1 = cur + sizes[i];
-          layoutNode(ch, { ...inner, x0, x1 }, { ...bounds, l: i === 0 ? bounds.l : between, r: i === k - 1 ? bounds.r : between });
+          layoutNode(ch, { ...inner, x0, x1 }, { ...bounds, l: i === 0 ? bounds.l : between, r: i === k - 1 ? bounds.r : between }, here);
+          if (i < k - 1) handle(i, [x1 + s / 2, yF, box.z0], [x1 + s / 2, yF, box.z1]);
           if (i < k - 1 && s > 0) {
             add({ key: 'sep-' + n.id + '-' + i, role: 'divider', name: 'División', mat: n.sepMat || c.mat, nid: n.id, sepIndex: i,
               box: [x1, iy0 + (+n.sepSetback || 0), box.z0, x1 + s, box.y1, box.z1], thin: 'x', grain: 'z', bands: ['y0'] });
@@ -650,7 +673,10 @@ function buildMueble(m, P) {
       spaces.push({ nid: n.id, mid: m.id, box: inner });
       if (n.rod) {
         const len = inner.x1 - inner.x0;
-        const zc = inner.z1 - 60, yc = (inner.y0 + inner.y1) / 2;
+        const hgt = inner.z1 - inner.z0;
+        const rz = Math.max(Math.min(25, hgt / 2), Math.min(hgt - 25, n.rodZ ?? 60)); // distancia desde arriba
+        const zc = inner.z1 - rz, yc = (inner.y0 + inner.y1) / 2;
+        handles.push({ key: 'rod-' + n.id, kind: 'rod', mid: m.id, nid: n.id, covered: here, a: [inner.x0, yc - 12, zc], b: [inner.x1, yc - 12, zc] });
         pieces.push({ id: m.id + ':rod-' + n.id, key: 'rod-' + n.id, kind: 'hw', role: 'rod', name: 'Barra de colgar', mid: m.id, nid: n.id, color: '#a9adb3',
           box: [inner.x0, yc - 12, zc - 12, inner.x1, yc + 12, zc + 12] });
         hw.push({ key: 'rod', name: 'Barra de colgar (tubo)', qty: 1, len: Math.round(len), unit: 'mm' });
@@ -716,7 +742,7 @@ function buildMueble(m, P) {
   let i = 0;
   for (const p of pieces) if (p.kind !== 'hw') p.code = letter + (++i);
 
-  return { m, pieces, spaces, layout, hw, warnings, overlay, cy0 };
+  return { m, pieces, spaces, layout, hw, warnings, handles, overlay, cy0 };
 }
 
 function code(i) {
@@ -966,8 +992,8 @@ class Iso {
   }
 
   // items: [{ id, box:[x0,y0,z0,x1,y1,z1], color, front, ... }]; spaces: [{ nid, mid, box }]; groups: muebles con offset
-  setScene(items, spaces, groups) {
-    this.items = items; this.spaces = spaces; this.groups = groups;
+  setScene(items, spaces, groups, handles = []) {
+    this.items = items; this.spaces = spaces; this.groups = groups; this.handles = handles;
     this.prepare();
   }
 
@@ -993,6 +1019,7 @@ class Iso {
       const yf = b > 0 ? y1 : y0;
       s.face = [this.P(x0, yf, z0), this.P(x1, yf, z0), this.P(x1, yf, z1), this.P(x0, yf, z1)];
     }
+    for (const h of this.handles || []) { h.pa = this.P(...h.a); h.pb = this.P(...h.b); }
     this.sort();
   }
 
@@ -1061,8 +1088,33 @@ class Iso {
 
   visible(it, st) { return !(it.front && st.fronts === 'hidden'); }
 
-  // Devuelve { piece } o { space } bajo el punto (px de pantalla).
+  // Tiradores que se ven y se pueden arrastrar (solo en vistas de frente).
+  liveHandles(st) {
+    if (this.ab[1] > 0) return [];
+    return (this.handles || []).filter(h => !(h.covered && st.fronts === 'closed') &&
+      Math.hypot(h.pb[0] - h.pa[0], h.pb[1] - h.pa[1]) * this.scale > 24);
+  }
+
+  // Tirador más cercano al punto, dentro de la zona táctil.
+  pickHandle(sx, sy, st, touch) {
+    const [X, Y] = this.unS(sx, sy);
+    const tol = (touch ? 18 : 8) / this.scale;
+    let best = null, bd = Infinity;
+    for (const h of this.liveHandles(st)) {
+      const d = distSeg(X, Y, h.pa, h.pb);
+      if (d < tol && d < bd) { bd = d; best = h; }
+    }
+    return best;
+  }
+
+  // Devuelve { piece } o { space } bajo el punto, y { handle } si hay algo que arrastrar ahí.
   pick(sx, sy, st, touch = false) {
+    const r = this.pickBase(sx, sy, st);
+    const handle = this.pickHandle(sx, sy, st, touch);
+    return handle ? { ...(r || {}), handle } : r;
+  }
+
+  pickBase(sx, sy, st) {
     const [X, Y] = this.unS(sx, sy);
     const hit = it => inPoly(X, Y, it.fTop) || inPoly(X, Y, it.fX) || inPoly(X, Y, it.fY);
     let piece = null, ghostFront = null;
@@ -1077,21 +1129,6 @@ class Iso {
     for (const s of this.spaces) if (inPoly(X, Y, s.face)) { space = s; break; }
     const own = piece && space && piece.nid === space.nid && (piece.role === 'rod' || piece.role.startsWith('drawer'));
     if (own) return { piece };
-    // repisas y divisiones: zona táctil más ancha alrededor del canto delantero (solo vistas de frente)
-    if (this.ab[1] < 0) {
-      const tol = (touch ? 16 : 7) / this.scale;
-      let sep = null, sd = Infinity;
-      for (const it of this.order) {
-        if (it.role !== 'shelf' && it.role !== 'divider') continue;
-        const f = it.fY;
-        const m = it.role === 'shelf'
-          ? [[(f[0][0] + f[3][0]) / 2, (f[0][1] + f[3][1]) / 2], [(f[1][0] + f[2][0]) / 2, (f[1][1] + f[2][1]) / 2]]
-          : [[(f[0][0] + f[1][0]) / 2, (f[0][1] + f[1][1]) / 2], [(f[3][0] + f[2][0]) / 2, (f[3][1] + f[2][1]) / 2]];
-        const d = distSeg(X, Y, m[0], m[1]);
-        if (d < tol && d < sd) { sd = d; sep = it; }
-      }
-      if (sep) return { piece: sep };
-    }
     if (space) return { space };
     if (piece) return { piece };
     if (ghostFront) return { piece: ghostFront };
@@ -1166,6 +1203,7 @@ class Iso {
       c.setLineDash([]);
     }
 
+    this.drawHandles(st);
     if (st.labels) this.drawLabels(st);
     if (st.dims) for (const g of this.groups) this.drawDims(g);
     if (st.drag) this.drawDrag(st.drag);
@@ -1267,6 +1305,28 @@ class Iso {
     if (g.label) {
       const top = this.S(this.P(ox + W / 2, D / 2, H));
       this.pill(top[0], top[1] - 26, g.label, { size: 12, bold: true, bg: g.active ? '#0a84ff' : 'rgba(40,40,44,.9)' });
+    }
+  }
+
+  // agarradera azul en el centro de cada pieza que se puede arrastrar
+  drawHandles(st) {
+    const c = this.ctx;
+    for (const h of this.liveHandles(st)) {
+      if (st.handleMid && h.mid !== st.handleMid) continue;
+      const A = this.S(h.pa), B = this.S(h.pb);
+      const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
+      const ang = Math.atan2(B[1] - A[1], B[0] - A[0]);
+      const on = st.activeHandle === h.key;
+      const L = on ? 34 : 26, T = on ? 10 : 8;
+      c.save(); c.translate(mx, my); c.rotate(ang);
+      c.fillStyle = on ? '#0a84ff' : 'rgba(10,132,255,.92)';
+      c.strokeStyle = '#fff'; c.lineWidth = 1.5;
+      c.beginPath(); c.roundRect(-L / 2, -T / 2, L, T, T / 2); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1;
+      c.beginPath();
+      for (const x of [-4, 0, 4]) { c.moveTo(x, -T / 2 + 2.5); c.lineTo(x, T / 2 - 2.5); }
+      c.stroke();
+      c.restore();
     }
   }
 
@@ -1677,7 +1737,7 @@ function rebuild() {
   builds = new Map();
   for (const m of P.furniture) builds.set(m.id, buildMueble(m, P));
   const list = view.all ? P.furniture : P.furniture.filter(m => m.id === P.active);
-  const items = [], spaces = [], groups = [];
+  const items = [], spaces = [], groups = [], handles = [];
   let ox = 0;
   for (const m of list) {
     const b = builds.get(m.id);
@@ -1690,12 +1750,13 @@ function rebuild() {
     for (const s of b.spaces) {
       const bx = s.box;
       spaces.push({ ...s, box: { ...bx, x0: bx.x0 + ox, x1: bx.x1 + ox }, covered: covered.has(s.nid),
-        label: `${fmt(bx.x1 - bx.x0)} × ${fmt(bx.z1 - bx.z0)}` });
+        label: (s.free ? 'Libre · ' : '') + `${fmt(bx.x1 - bx.x0)} × ${fmt(bx.z1 - bx.z0)}` });
     }
+    for (const h of b.handles) handles.push({ ...h, a: [h.a[0] + ox, h.a[1], h.a[2]], b: [h.b[0] + ox, h.b[1], h.b[2]] });
     groups.push({ mid: m.id, ox, W: m.W, H: m.H, D: m.D, label: view.all ? m.name + (m.qty > 1 ? ` ×${m.qty}` : '') : null, active: m.id === P.active });
     ox += m.W + 450;
   }
-  iso.setScene(items, spaces, groups);
+  iso.setScene(items, spaces, groups, handles);
 }
 
 function offsetOf(mid) { return iso.groups.find(g => g.mid === mid)?.ox ?? 0; }
@@ -1704,7 +1765,8 @@ function viewState(extra = {}) {
   const st = {
     fronts: view.fronts, dims: view.dims, labels: view.dims,
     selPiece: sel?.pid || null, selNode: !sel?.pid ? sel?.nid || null : null,
-    hoverPiece: hover?.piece?.id || null, hoverSpaceObj: hover?.space || null,
+    hoverPiece: hover?.handle ? null : hover?.piece?.id || null, hoverSpaceObj: hover?.handle ? null : hover?.space || null,
+    handleMid: P.active, activeHandle: g?.drag?.key || hover?.handle?.key || null,
     ...extra,
   };
   // espacio seleccionado (también nodos divididos): cara frontal de su caja
@@ -1760,7 +1822,9 @@ cv.addEventListener('pointerdown', e => {
   const hit = iso.pick(p[0], p[1], viewState(), e.pointerType !== 'mouse');
   g = { type: 'press', x0: p[0], y0: p[1], hit, moved: false, px: iso.panX, py: iso.panY };
   const pc = hit?.piece;
-  if (pc && (pc.role === 'shelf' || pc.role === 'divider')) g.sep = prepSepDrag(pc);
+  if (hit?.handle) g.drag = prepDrag(hit.handle);
+  else if (pc && (pc.role === 'shelf' || pc.role === 'divider')) g.drag = prepDrag({ kind: 'sep', mid: pc.mid, nid: pc.nid, i: pc.sepIndex, key: 'h-' + pc.nid + '-' + pc.sepIndex });
+  else if (pc?.role === 'rod') g.drag = prepDrag({ kind: 'rod', mid: pc.mid, nid: pc.nid, key: 'rod-' + pc.nid });
 });
 
 cv.addEventListener('pointermove', e => {
@@ -1769,10 +1833,12 @@ cv.addEventListener('pointermove', e => {
   if (!g) {
     if (e.pointerType === 'mouse') {
       const hit = iso.pick(p[0], p[1], viewState());
-      const key = hit ? (hit.piece?.id || 's' + hit.space?.nid) : null;
-      if (key !== (hover ? (hover.piece?.id || 's' + hover.space?.nid) : null)) {
+      const kf = x => x ? (x.handle?.key || x.piece?.id || 's' + x.space?.nid) : null;
+      if (kf(hit) !== kf(hover)) {
         hover = hit; draw();
-        cv.style.cursor = hit?.piece && (hit.piece.role === 'shelf' || hit.piece.role === 'divider') ? (hit.piece.role === 'shelf' ? 'ns-resize' : 'ew-resize') : hit ? 'pointer' : 'grab';
+        const hh = hit?.handle, pr = hit?.piece?.role;
+        cv.style.cursor = hh ? (hh.kind === 'rod' || hh.axis === 'z' ? 'ns-resize' : 'ew-resize')
+          : pr === 'shelf' || pr === 'rod' ? 'ns-resize' : pr === 'divider' ? 'ew-resize' : hit ? 'pointer' : 'grab';
       }
     }
     return;
@@ -1789,7 +1855,7 @@ cv.addEventListener('pointermove', e => {
   const dx = p[0] - g.x0, dy = p[1] - g.y0;
   if (!g.moved && Math.hypot(dx, dy) > (e.pointerType === 'mouse' ? 3 : 8)) g.moved = true;
   if (!g.moved) return;
-  if (g.sep) { dragSep(g.sep, dx, dy, p); return; }
+  if (g.drag) { (g.drag.kind === 'rod' ? dragRod : dragSep)(g.drag, dx, dy, p); return; }
   iso.panX = g.px + dx; iso.panY = g.py + dy;
   cv.style.cursor = 'grabbing';
   draw();
@@ -1799,7 +1865,7 @@ function endPointer(e) {
   pts.delete(e.pointerId);
   if (!g) return;
   if (g.type === 'press') {
-    if (g.sep && g.moved) { dragState = null; commit(); }
+    if (g.drag && g.moved) { dragState = null; commit(); }
     else if (!g.moved) choose(g.hit);
     else draw();
   }
@@ -1821,7 +1887,13 @@ cv.addEventListener('wheel', e => {
 cv.addEventListener('dblclick', () => { iso.fit(); draw(); });
 
 function choose(hit) {
-  if (!hit) { sel = null; }
+  const hd = hit?.handle;
+  // tocar un tirador (sin arrastrar) selecciona su repisa o barra, salvo que haya un frente encima
+  if (hd && !hit.piece?.front && !(hd.kind === 'sep' && hd.virtual)) {
+    const pid = hd.kind === 'rod' ? hd.mid + ':rod-' + hd.nid : hd.mid + ':sep-' + hd.nid + '-' + hd.i;
+    if (builds.get(hd.mid)?.pieces.some(p => p.id === pid)) hit = { piece: { mid: hd.mid, id: pid, nid: hd.nid } };
+  }
+  if (!hit || (!hit.piece && !hit.space)) { sel = null; }
   else if (hit.piece) { const p = hit.piece; sel = { mid: p.mid, pid: p.id, nid: p.nid || null }; }
   else if (hit.space) sel = { mid: hit.space.mid, nid: hit.space.nid };
   if (sel && sel.mid !== P.active) { P.active = sel.mid; rebuild(); renderChips(); }
@@ -1830,28 +1902,45 @@ function choose(hit) {
   if (sel && innerWidth < 820) $('#panel').scrollTop = 0;
 }
 
-function prepSepDrag(pc) {
-  const m = mueble(pc.mid), f = find(m.root, pc.nid);
+function prepDrag(h) {
+  const m = mueble(h.mid), f = m && find(m.root, h.nid);
   if (!f) return null;
-  const L = builds.get(m.id).layout.get(pc.nid);
+  const L = builds.get(m.id).layout.get(h.nid);
+  if (h.kind === 'rod') {
+    return { kind: 'rod', key: h.key, mid: m.id, nid: h.nid, r0: f.node.rodZ ?? 60, hmax: L.inner.z1 - L.inner.z0, dir: iso.axisDir('z'), pid: m.id + ':rod-' + h.nid };
+  }
   if (!L?.sizes) return null;
-  const i = pc.sepIndex;
-  return { mid: m.id, nid: pc.nid, i, axis: L.axis, a0: L.sizes[i], b0: L.sizes[i + 1], dir: iso.axisDir(L.axis), pid: pc.id };
+  const virtual = L.sep === 0;
+  return { kind: 'sep', key: h.key, mid: m.id, nid: h.nid, i: h.i, axis: L.axis, a0: h.i < 0 ? L.gap : L.sizes[h.i], b0: L.sizes[h.i + 1], dir: iso.axisDir(L.axis),
+    virtual, pid: virtual ? null : m.id + ':sep-' + h.nid + '-' + h.i };
 }
+
+const along = (d, dx, dy) => (dx * d.dir[0] + dy * d.dir[1]) / (d.dir[0] ** 2 + d.dir[1] ** 2);
+const snapTo = v => { const st = Math.max(0.5, +P.settings.snap || 1); return Math.round(v / st) * st; };
 
 function dragSep(d, dx, dy, at) {
   const m = mueble(d.mid), n = find(m.root, d.nid)?.node;
   if (!n) return;
-  const dd = (dx * d.dir[0] + dy * d.dir[1]) / (d.dir[0] ** 2 + d.dir[1] ** 2);
   const sgn = d.axis === 'z' ? -1 : 1;
-  const snap = Math.max(0.5, +P.settings.snap || 1), min = 20, tot = d.a0 + d.b0;
-  let a = Math.round((d.a0 + sgn * dd) / snap) * snap;
-  a = Math.max(min, Math.min(tot - min, a));
+  const min = d.virtual ? 60 : 20, tot = d.a0 + d.b0;
+  const a = Math.max(d.i < 0 ? 0 : min, Math.min(tot - min, snapTo(d.a0 + sgn * along(d, dx, dy))));
   const b = tot - a;
-  n.children[d.i].size = a;
+  if (d.i >= 0) n.children[d.i].size = a;
   n.children[d.i + 1].size = b;
+  sel = d.pid && builds.get(d.mid).pieces.some(p => p.id === d.pid) ? { mid: d.mid, pid: d.pid, nid: d.nid } : { mid: d.mid, nid: d.nid };
+  dragState = { at, text: d.axis === 'z' ? `↑ ${d.i < 0 ? 'libre ' : ''}${fmt(a)}   ↓ ${fmt(b)}` : `${fmt(a)}  |  ${fmt(b)}` };
+  rebuild();
+  draw();
+}
+
+function dragRod(d, dx, dy, at) {
+  const m = mueble(d.mid), n = find(m.root, d.nid)?.node;
+  if (!n) return;
+  const lo = Math.min(25, d.hmax / 2), hi = Math.max(lo, d.hmax - 25);
+  const r = Math.max(lo, Math.min(hi, snapTo(d.r0 - along(d, dx, dy))));
+  n.rodZ = r;
   sel = { mid: d.mid, pid: d.pid, nid: d.nid };
-  dragState = { at, text: d.axis === 'z' ? `↑ ${fmt(a)}   ↓ ${fmt(b)}` : `${fmt(a)}  |  ${fmt(b)}` };
+  dragState = { at, text: `Barra a ${fmt(r)} del techo · ${fmt(d.hmax - r)} del piso` };
   rebuild();
   draw();
 }
@@ -2059,8 +2148,8 @@ function nodeSections(m, f, b) {
     out.push(section('Agregar',
       h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Cantidad'), h('div', { class: 'ctl' }, stepper(addCount, v => { addCount = v; renderPanel(); }, 1, 12))),
       h('div', { class: 'acts' },
-        actBtn('shelf', addCount > 1 ? `${addCount} repisas` : 'Repisa', () => { splitNode(n, 'h', addCount); sel = { mid: m.id, nid: n.id }; commit(); }, busy),
-        actBtn('divider', addCount > 1 ? `${addCount} divisiones` : 'División', () => { splitNode(n, 'v', addCount); sel = { mid: m.id, nid: n.id }; commit(); }, busy),
+        actBtn('shelf', addCount > 1 ? `${addCount} repisas` : 'Repisa', () => { splitNode(n, 'h', addCount); sel = { mid: m.id, nid: n.id }; reveal(f); commit(); }, busy),
+        actBtn('divider', addCount > 1 ? `${addCount} divisiones` : 'División', () => { splitNode(n, 'v', addCount); sel = { mid: m.id, nid: n.id }; reveal(f); commit(); }, busy),
       ),
       h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Cajones'), h('div', { class: 'ctl' }, stepper(drawerCount, v => { drawerCount = v; renderPanel(); }, 1, 10))),
       h('div', { class: 'acts' },
@@ -2068,8 +2157,10 @@ function nodeSections(m, f, b) {
           if (hasFrontAbove(f)) return toast('Este espacio está detrás de una puerta: quítala primero');
           makeDrawers(n, drawerCount); sel = { mid: m.id, nid: n.id }; commit();
         }),
-        actBtn('rod', n.rod ? 'Quitar barra' : 'Barra de colgar', () => { n.rod = !n.rod; commit(); }, busy),
+        actBtn('rod', n.rod ? 'Quitar barra' : 'Barra de colgar', () => { n.rod = !n.rod; if (n.rod) reveal(f); commit(); }, busy),
       ),
+      n.rod ? row('Barra: distancia al techo', num(n.rodZ ?? 60, v => { n.rodZ = v; commit(); }, { min: 25, max: Math.max(25, bx.z1 - bx.z0 - 25) })) : null,
+      n.rod ? h('p', { class: 'muted small' }, 'También puedes arrastrar la barra en el dibujo.') : null,
       (n.rod || busy) ? h('button', { class: 'btn wide', onclick: () => { clearNode(n); commit(); } }, 'Vaciar espacio') : null,
     ));
   } else {
@@ -2115,15 +2206,25 @@ function splitSections(m, n, sepIndex) {
       h('button', { class: 'lbl link', onclick: () => { sel = { mid: m.id, nid: ch.id }; draw(); renderPanel(); } }, `${unit} ${i + 1}${isH && i === 0 ? ' (arriba)' : ''}`),
       h('div', { class: 'ctl' }, num(sizes[i], v => { ch.size = v; commit(); }, { min: 10, max: 6000 }),
         h('button', { class: 'pill' + (ch.size == null ? ' on' : ''), onclick: () => { ch.size = ch.size == null ? Math.round(sizes[i]) : null; commit(); } }, 'Auto'))))),
+    L.gap > 0 ? h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Libre arriba'),
+      h('div', { class: 'ctl' }, h('b', {}, fmt(L.gap) + ' mm'),
+        h('button', { class: 'pill', title: 'El espacio de arriba crece hasta ocupar el hueco', onclick: () => { n.children[0].size = null; commit(); } }, 'Ocupar'))) : null,
     h('div', { class: 'btns' },
       h('button', { class: 'btn', onclick: () => { n.children.forEach(c => { c.size = null; }); commit(); } }, 'Igualar'),
       sepIndex != null ? h('button', { class: 'btn', onclick: () => { removeSeparator(n, sepIndex, L.sep); sel = { mid: m.id, nid: n.id }; commit(); } }, isH ? 'Quitar esta repisa' : 'Quitar esta división') : null,
       h('button', { class: 'btn danger', onclick: () => { clearNode(n); sel = { mid: m.id, nid: n.id }; commit(); } }, 'Quitar todo')),
-    !virt ? h('p', { class: 'muted small' }, `Arrastra ${isH ? 'una repisa' : 'una división'} en el dibujo para moverla.`) : null,
+    h('p', { class: 'muted small' }, (virt ? 'Arrastra la junta entre dos cajones (agarradera azul) para cambiar sus alturas.' : `Arrastra ${isH ? 'una repisa' : 'una división'} (agarradera azul) para moverla.`)
+      + (isH ? ' Si todas las medidas son fijas, lo que sobra queda libre arriba.' : '')),
   ));
   return out;
 }
 
+// si lo agregado queda detrás de una puerta cerrada, muestra los frentes transparentes
+function reveal(f) {
+  if (view.fronts !== 'closed' || !f.path.some(x => x.front)) return;
+  view.fronts = 'ghost'; saveView(); renderViewbar();
+  toast('Frentes transparentes para ver y mover el interior');
+}
 function hasFrontAbove(f) { return f.path.slice(0, -1).some(x => x.front); }
 function hasFrontBelow(n) { let r = false; n.children.forEach(c => walk(c, x => { if (x.front) r = true; })); return r; }
 
