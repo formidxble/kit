@@ -5,20 +5,32 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Kit">
 <link rel="apple-touch-icon" href="icon.png">
-<title>Kit</title>
+<meta name="color-scheme" content="light dark">
+<title>Kit formidable</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px)}
-h1{font-size:30px;margin-bottom:20px}
+:root{--bg:#fff;--fg:#000;--card:#f2f2f7;--card-a:#e4e4ea;--sub:#6e6e73;--tip:#8a8a8e;--ring:#e5e5ea}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--card:#1c1c1f;--card-a:#2a2a2e;--sub:#9a9aa0;--tip:#8a8a90;--ring:#2c2c30}}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px)}
+header{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+header .logo{width:56px;height:56px;border-radius:13px;background:#fff;box-shadow:0 0 0 1px var(--ring)}
+header div{flex:1;min-width:0}
+h1{font-size:28px;line-height:1.1}
+header p{font-size:14px;color:var(--sub);margin-top:3px}
+header .yo{width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #f4a6c0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
-a.app{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:20px;background:#1c1c1f;color:inherit;text-decoration:none}
-a.app:active{background:#2a2a2e}
+a.app{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:20px;background:var(--card);color:inherit;text-decoration:none}
+a.app:active{background:var(--card-a)}
 a.app img{width:60px;height:60px;border-radius:14px}
 a.app b{font-size:17px}
-a.app span{font-size:13px;color:#9a9aa0}
-.tip{margin-top:28px;font-size:13px;color:#8a8a90;line-height:1.5}
+a.app span{font-size:13px;color:var(--sub)}
+.tip{margin-top:28px;font-size:13px;line-height:1.5;color:var(--tip)}
 </style></head><body>
-<h1>Kit</h1>
+<header>
+  <img class="logo" src="icon.png" alt="">
+  <div><h1>Kit formidable</h1><p>Mis mini apps</p></div>
+  <img class="yo" src="avatar.jpg" alt="Mi avatar">
+</header>
 <div class="grid">
   <!-- Para agregar una app: crea una carpeta con su index.html y copia este bloque -->
   <a class="app" href="vidas/">

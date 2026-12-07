@@ -35,17 +35,17 @@ Atajos en computador: `R` girar, `F` frentes, `Supr` quitar lo seleccionado, `Ct
 3. *Pantalla de consentimiento de OAuth*: tipo Externo, agrégate como usuario de prueba.
 4. *Credenciales › Crear credenciales › ID de cliente OAuth › Aplicación web*.
 5. En **Orígenes autorizados de JavaScript** agrega la dirección donde está publicada la app (por ejemplo `https://formidxble.github.io`).
-6. Copia el ID de cliente y pégalo en `⋯ › Google Drive…`, o déjalo fijo en `DEFAULT_CLIENT_ID` dentro de `js/drive.js`.
+6. Copia el ID de cliente y pégalo en `⋯ › Google Drive…`, o déjalo fijo en `DEFAULT_CLIENT_ID` (sección `drive.js` de `index.html`).
 
 ## Código
 
-Sin dependencias ni compilación: módulos ES servidos tal cual.
+Como todas las apps de Kit, es un solo `index.html` sin dependencias ni compilación. El script está dividido en secciones:
 
-| Archivo | Contenido |
+| Sección | Contenido |
 | --- | --- |
-| `js/model.js` | Proyecto, materiales, árbol de espacios, plantillas |
-| `js/build.js` | Genera las piezas, medidas de corte, tapacantos y herrajes |
-| `js/iso.js` | Dibujo isométrico en canvas y selección |
-| `js/nest.js` | Optimizador de cortes en guillotina |
-| `js/drive.js` | Google Drive |
-| `js/main.js`, `js/ui.js` | Interfaz |
+| `model.js` | Proyecto, materiales, árbol de espacios, plantillas |
+| `build.js` | Genera las piezas, medidas de corte, tapacantos y herrajes |
+| `nest.js` | Optimizador de cortes en guillotina |
+| `iso.js` | Dibujo isométrico en canvas y selección |
+| `drive.js` | Google Drive (`DEFAULT_CLIENT_ID` para dejar fijo el ID de cliente) |
+| `ui.js`, `main.js` | Interfaz |
