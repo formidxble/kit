@@ -110,6 +110,25 @@ select{background:var(--s3);border:0;border-radius:8px;height:34px;padding:0 8px
 .pill{height:30px;padding:0 10px;border-radius:15px;background:var(--s3);font-size:12px;color:var(--mu)}
 .pill.on{background:rgba(10,132,255,.2);color:var(--ac);font-weight:600}
 .pill:disabled{opacity:.35}
+canvas.thumb{width:100%;height:230px;display:block;background:#0c0c0e;border-radius:12px}
+.kv .row b{font-weight:600;text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:8px}
+.legend .lg{display:flex;align-items:baseline;gap:5px;padding:3px 8px;border-radius:8px;background:var(--s3);font-size:12px;color:var(--tx);text-align:left}
+.legend .lg b{color:var(--ac)}
+.legend .lg small{color:var(--mu)}
+g.hit{cursor:pointer}
+g.hit:hover rect.part{filter:brightness(1.12)}
+.codes .code{color:var(--ac);font:inherit;padding:1px 3px;border-radius:5px}
+.codes .code:hover{background:rgba(10,132,255,.15)}
+svg.corners{width:100%;max-width:340px;display:block;margin:2px auto 6px}
+.cd-t{fill:var(--tx);font-size:13px;font-weight:600;text-anchor:middle}
+.cd-s{fill:var(--mu);font-size:10px;text-anchor:middle}
+.cd-c{cursor:pointer}
+.cd-c circle{fill:rgba(10,132,255,.14);stroke:#0a84ff;stroke-width:1.5}
+.cd-c:hover circle{fill:rgba(10,132,255,.3)}
+.cd-c.off{opacity:.25;cursor:default}
+.cd-k{fill:var(--mu);font-size:10px;text-anchor:middle}
+.mods .row b{font-weight:600}
 .lockb{width:30px;height:30px;border-radius:15px;display:grid;place-items:center;background:var(--s3);color:var(--mu);flex:none}
 .lockb.on{background:rgba(255,159,10,.2);color:#ff9f0a}
 .num.locked input{color:#ff9f0a}
@@ -242,6 +261,8 @@ details ol{margin:8px 0 0 18px;display:flex;flex-direction:column;gap:4px}
   .stat b,.sheet-card figcaption b{color:#000}
   .sheets{grid-template-columns:1fr}
   .sheet-card{break-inside:avoid;page-break-inside:avoid}
+  .legend .lg{background:#fff;border:1px solid #ccc;color:#000}
+  .legend .lg b,.legend .lg small{color:#000}
   .sheet-svg .board{fill:#f4f4f4;stroke:#888}
   .sheet-svg .part{stroke:#000}
   .tbl th,.tbl td{border-color:#ccc;color:#000}
@@ -355,7 +376,7 @@ function normalize(p) {
 
 function fixNode(n) {
   n.id ||= uid(); n.children ||= []; n.size ??= null; n.split ??= null;
-  n.sepMat ??= null; n.sepVirtual ??= false; n.sepSetback ??= 0; n.front ??= null; n.rod ??= false; n.rodZ ??= null; n.lock ??= false;
+  n.sepMat ??= null; n.sepVirtual ??= false; n.sepSetback ??= 0; n.front ??= null; n.rod ??= false; n.rodZ ??= null; n.lock ??= false; n.modStart ??= false;
   if (!n.split) n.children = [];
   n.children.forEach(fixNode);
   return n;
@@ -363,7 +384,7 @@ function fixNode(n) {
 
 const node = (o = {}) => ({
   id: uid(), size: null, split: null, children: [], sepMat: null, sepVirtual: false,
-  sepSetback: 0, front: null, rod: false, rodZ: null, lock: false, ...o,
+  sepSetback: 0, front: null, rod: false, rodZ: null, lock: false, modStart: false, ...o,
 });
 
 const matById = (p, id) => p.materials.find(m => m.id === id) || p.materials[0];
@@ -376,7 +397,10 @@ function carcassDefaults(p) {
   const thick = p.materials.find(m => m.t >= 15) || p.materials[0];
   return {
     mat: thick.id,
-    build: 'sides',          // 'sides' laterales enteros · 'top' techo y piso enteros
+    build: 'sides',          // 'sides' laterales enteros · 'top' techo y piso enteros · 'mixed'
+    corners: null,           // por esquina { tl, tr, bl, br }: 'side' pasa el lateral · 'top' pasa techo/piso
+    joint: 'confirmat',      // unión de la estructura: confirmat · tarugo · minifix · tornillo
+    shelfFix: 'fija',        // repisas 'fija' (atornilladas) o 'regulable' (soportes)
     top: true, bottom: true,
     plinth: 0,               // altura del zócalo (0 = sin zócalo)
     plinthSetback: 50,       // retranqueo del zócalo
@@ -482,6 +506,7 @@ function removeSeparator(n, i, sepThickness = 0) {
   const keep = (!a.split && !a.front && !a.rod) ? b : a;
   keep.size = a.size != null && b.size != null ? a.size + b.size + sepThickness : null;
   keep.lock = false;
+  keep.modStart = a.modStart;
   n.children.splice(i, 2, keep);
   if (n.children.length === 1) collapse(n);
 }
@@ -566,7 +591,7 @@ function buildMueble(m, P) {
   const cm = mat(c.mat), t = cm.t;
   const W = m.W, H = m.H, D = m.D;
   const overlay = c.fronts === 'overlay';
-  const pieces = [], spaces = [], layout = new Map(), hw = [], warnings = [], handles = [];
+  const pieces = [], spaces = [], layout = new Map(), hw = [], warnings = [], handles = [], joins = [];
 
   // espesor máximo de frentes: con frentes sobrepuestos la caja retrocede ese espesor
   let tfMax = 0;
@@ -592,20 +617,21 @@ function buildMueble(m, P) {
   };
 
   // ---------- estructura ----------
+  // Cada esquina decide qué pieza pasa entera: 'side' el lateral, 'top' el techo o el piso.
   const zb = zp + (c.bottom ? t : 0);           // cara superior del piso
   const zt = H - (c.top ? t : 0);               // cara inferior del techo
-  if (c.build === 'top') {
-    if (c.top) add({ key: 'top', role: 'top', name: 'Techo', mat: c.mat, box: [0, cy0, H - t, W, cy1, H], thin: 'z', grain: 'x', bands: ['y0', 'x0', 'x1'] });
-    if (c.bottom) add({ key: 'bottom', role: 'bottom', name: 'Piso', mat: c.mat, box: [0, cy0, zp, W, cy1, zp + t], thin: 'z', grain: 'x', bands: ['y0', 'x0', 'x1'] });
-    add({ key: 'sideL', role: 'side', name: 'Lateral izquierdo', mat: c.mat, box: [0, cy0, zb, t, cy1, zt], thin: 'x', grain: 'z', bands: ['y0'] });
-    add({ key: 'sideR', role: 'side', name: 'Lateral derecho', mat: c.mat, box: [W - t, cy0, zb, W, cy1, zt], thin: 'x', grain: 'z', bands: ['y0'] });
-    if (zp > 0) add({ key: 'plinth', role: 'plinth', name: 'Zócalo', mat: c.mat, box: [0, cy0 + ps, 0, W, cy0 + ps + t, zp], thin: 'y', grain: 'x', bands: [] });
-  } else {
-    add({ key: 'sideL', role: 'side', name: 'Lateral izquierdo', mat: c.mat, box: [0, cy0, 0, t, cy1, H], thin: 'x', grain: 'z', bands: c.top ? ['y0', 'z1'] : ['y0'] });
-    add({ key: 'sideR', role: 'side', name: 'Lateral derecho', mat: c.mat, box: [W - t, cy0, 0, W, cy1, H], thin: 'x', grain: 'z', bands: c.top ? ['y0', 'z1'] : ['y0'] });
-    if (c.top) add({ key: 'top', role: 'top', name: 'Techo', mat: c.mat, box: [t, cy0, H - t, W - t, cy1, H], thin: 'z', grain: 'x', bands: ['y0'] });
-    if (c.bottom) add({ key: 'bottom', role: 'bottom', name: 'Piso', mat: c.mat, box: [t, cy0, zp, W - t, cy1, zp + t], thin: 'z', grain: 'x', bands: ['y0'] });
-    if (zp > 0) add({ key: 'plinth', role: 'plinth', name: 'Zócalo', mat: c.mat, box: [t, cy0 + ps, 0, W - t, cy0 + ps + t, zp], thin: 'y', grain: 'x', bands: [] });
+  const cn = cornersOf(c);
+  const sideZ = (top, bot) => [c.bottom && bot === 'top' ? zb : 0, c.top && top === 'top' ? zt : H];
+  const sideBands = top => c.top && top === 'side' ? ['y0', 'z1'] : ['y0'];
+  {
+    const [l0, l1] = sideZ(cn.tl, cn.bl), [r0, r1] = sideZ(cn.tr, cn.br);
+    add({ key: 'sideL', role: 'side', name: 'Lateral izquierdo', mat: c.mat, box: [0, cy0, l0, t, cy1, l1], thin: 'x', grain: 'z', bands: sideBands(cn.tl) });
+    add({ key: 'sideR', role: 'side', name: 'Lateral derecho', mat: c.mat, box: [W - t, cy0, r0, W, cy1, r1], thin: 'x', grain: 'z', bands: sideBands(cn.tr) });
+    const eb = (l, r) => ['y0', ...(l === 'top' ? ['x0'] : []), ...(r === 'top' ? ['x1'] : [])];
+    if (c.top) add({ key: 'top', role: 'top', name: 'Techo', mat: c.mat, box: [cn.tl === 'side' ? t : 0, cy0, H - t, cn.tr === 'side' ? W - t : W, cy1, H], thin: 'z', grain: 'x', bands: eb(cn.tl, cn.tr) });
+    if (c.bottom) add({ key: 'bottom', role: 'bottom', name: 'Piso', mat: c.mat, box: [cn.bl === 'side' ? t : 0, cy0, zp, cn.br === 'side' ? W - t : W, cy1, zp + t], thin: 'z', grain: 'x', bands: eb(cn.bl, cn.br) });
+    if (zp > 0) add({ key: 'plinth', role: 'plinth', name: 'Zócalo', mat: c.mat,
+      box: [c.bottom && cn.bl === 'top' ? 0 : t, cy0 + ps, 0, c.bottom && cn.br === 'top' ? W : W - t, cy0 + ps + t, zp], thin: 'y', grain: 'x', bands: [] });
   }
 
   let yIn = cy1; // cara trasera del interior
@@ -622,6 +648,66 @@ function buildMueble(m, P) {
   const rootBox = { x0: t, x1: W - t, y0: cy0, y1: yIn, z0: zb, z1: zt };
   const rootBounds = { l: ext(t), r: ext(t), b: ext(c.bottom ? t : 0), t: ext(c.top ? t : 0) };
   layoutNode(m.root, rootBox, rootBounds, false);
+
+  // ---------- módulos para transporte ----------
+  const gIn = c.back === 'inset' ? Math.max(0, +c.groove || 0) : 0;
+  const cutPiece = (p, ax, lo, hi) => {
+    // lo: dónde termina la parte de abajo / izquierda · hi: dónde empieza la de arriba / derecha
+    const k0 = ax === 'z' ? 2 : 0, k1 = k0 + 3, i = pieces.indexOf(p);
+    const A = { ...p, box: p.box.slice(), key: p.key + '-1' }, B = { ...p, box: p.box.slice(), key: p.key + '-2' };
+    A.box[k1] = lo; B.box[k0] = hi;
+    A.id = m.id + ':' + A.key; B.id = m.id + ':' + B.key;
+    pieces.splice(i, 1, ...[A, B].filter(q => q.box[k1] - q.box[k0] > 0.5));
+  };
+  for (const j of joins) {
+    const lo = j.a, mid = j.a + t, hi = j.a + 2 * t;
+    const k0 = j.axis === 'z' ? 2 : 0;
+    const crosses = p => p.box[k0] < mid - 0.5 && p.box[k0 + 3] > mid + 0.5;
+    for (const p of pieces.slice()) {
+      if (p.kind === 'hw' || !crosses(p)) continue;
+      if (j.axis === 'z' && (p.role === 'side' || p.role === 'back')) {
+        if (p.role === 'back' && c.back === 'inset') cutPiece(p, 'z', lo + gIn, hi - gIn); else cutPiece(p, 'z', mid, mid);
+      } else if (j.axis === 'x') {
+        const passL = { top: cn.tr, bottom: cn.br, plinth: c.bottom ? cn.br : 'side' }[p.role];
+        const passR = { top: cn.tl, bottom: cn.bl, plinth: c.bottom ? cn.bl : 'side' }[p.role];
+        if (passL) cutPiece(p, 'x', passL === 'side' ? lo : mid, passR === 'side' ? hi : mid);
+        else if (p.role === 'back') { if (c.back === 'inset') cutPiece(p, 'x', lo + gIn, hi - gIn); else cutPiece(p, 'x', mid, mid); }
+      }
+    }
+  }
+  // número de módulo de cada pieza (arriba → abajo o izquierda → derecha, como los espacios)
+  const modules = [];
+  if (joins.length) {
+    const ax = joins[0].axis, cuts = joins.map(j => j.a + t).sort((p, q) => ax === 'z' ? q - p : p - q);
+    const edges = ax === 'z' ? [H, ...cuts, 0] : [0, ...cuts, W];
+    for (let i = 0; i < edges.length - 1; i++) {
+      const [e0, e1] = [Math.min(edges[i], edges[i + 1]), Math.max(edges[i], edges[i + 1])];
+      modules.push({ n: i + 1, box: ax === 'z' ? [0, 0, e0, W, D, e1] : [e0, 0, 0, e1, D, H] });
+    }
+    const kk = ax === 'z' ? 2 : 0;
+    for (const p of pieces) {
+      const cc = (p.box[kk] + p.box[kk + 3]) / 2;
+      const mo = modules.find(q => cc >= q.box[kk] - 0.01 && cc <= q.box[kk + 3] + 0.01);
+      if (mo) { p.mod = mo.n; if (p.kind !== 'hw') p.name += ` · M${mo.n}`; }
+    }
+    hw.push({ key: 'modjoin', name: 'Tornillo de unión entre módulos', qty: 4 * joins.length });
+  }
+
+  // ---------- uniones de la estructura ----------
+  const JOINT_HW = { confirmat: 'Tornillo confirmat 7×50', tarugo: 'Tarugo 8×35 (con cola)', minifix: 'Minifix 15 mm (excéntrica + perno)', tornillo: 'Tornillo para aglomerado 4×50' };
+  const pts = len => Math.max(2, Math.ceil(len / 250));
+  let nJoints = 0, nPts = 0, nSupports = 0;
+  const joint = (len, n = 2) => { nJoints += n; nPts += n * pts(len); };
+  for (const p of pieces) {
+    if (p.kind === 'hw') continue;
+    const dep = p.box[4] - p.box[1];
+    if (p.role === 'top' || p.role === 'bottom' || p.role === 'divider' || (p.role === 'join' && p.thin === 'z')) joint(dep);
+    else if (p.role === 'shelf') { if (c.shelfFix === 'regulable') nSupports += 4; else joint(dep); }
+    else if (p.role === 'plinth') joint(p.box[5] - p.box[2]);
+  }
+  if (nPts) hw.push({ key: 'joint-' + (c.joint || 'confirmat'), name: JOINT_HW[c.joint] || JOINT_HW.confirmat, qty: nPts });
+  if (nSupports) hw.push({ key: 'shelfpin', name: 'Soporte de repisa regulable', qty: nSupports });
+  const assembly = { joints: nJoints, points: nPts, supports: nSupports };
 
   // covered: algún antepasado tiene frente (puerta) que tapa este espacio
   function layoutNode(n, box, bounds, covered) {
@@ -640,7 +726,11 @@ function buildMueble(m, P) {
       const s = sm ? sm.t : 0;
       const k = n.children.length;
       const extent = axis === 'z' ? box.z1 - box.z0 : box.x1 - box.x0;
-      const avail = extent - s * (k - 1);
+      // separar en módulos (solo en el primer nivel): la repisa o división pasa a ser dos tableros de estructura
+      const modular = n === m.root && !n.sepVirtual;
+      const seps = Array.from({ length: Math.max(0, k - 1) }, (_, i) => modular && n.children[i + 1].modStart ? 2 * t : s);
+      const btw = i => ({ t: seps[i], ext: false });
+      const avail = extent - seps.reduce((a, v) => a + v, 0);
       let fixed = 0, autos = 0;
       n.children.forEach(ch => { if (ch.size != null) fixed += +ch.size; else autos++; });
       const a = autos ? Math.max(0, (avail - fixed) / autos) : 0;
@@ -661,7 +751,7 @@ function buildMueble(m, P) {
         else sizes[open.length ? open[0] : 0] += free;    // sobra menos que una repisa: lo toma el de arriba sin candado
       }
       L.gap = gap; L.gapSep = gapSep;
-      L.sizes = sizes; L.axis = axis; L.sep = s;
+      L.sizes = sizes; L.axis = axis; L.sep = s; L.seps = seps;
       const between = { t: s, ext: false };
       // tirador para arrastrar: canto delantero de la repisa, o la junta entre cajones
       const yF = s > 0 ? iy0 + (+n.sepSetback || 0) : (overlay && !here ? cy0 - tfMax : iy0);
@@ -679,26 +769,41 @@ function buildMueble(m, P) {
         }
         const topB = gap > 0 ? (s ? between : { t: 0, ext: false }) : bounds.t;
         n.children.forEach((ch, i) => {
-          const z1 = cur, z0 = cur - sizes[i];
-          layoutNode(ch, { ...inner, z0, z1 }, { ...bounds, t: i === 0 ? topB : between, b: i === k - 1 ? bounds.b : between }, here);
-          if (i < k - 1) handle(i, [box.x0, yF, z0 - s / 2], [box.x1, yF, z0 - s / 2]);
-          if (i < k - 1 && s > 0) {
+          const z1 = cur, z0 = cur - sizes[i], sp = seps[i] || 0;
+          layoutNode(ch, { ...inner, z0, z1 }, { ...bounds, t: i === 0 ? topB : btw(i - 1), b: i === k - 1 ? bounds.b : btw(i) }, here);
+          if (i < k - 1) handle(i, [box.x0, yF, z0 - sp / 2], [box.x1, yF, z0 - sp / 2]);
+          if (i < k - 1 && sp !== s) {
+            // unión de módulos: piso del módulo de arriba y techo del de abajo
+            joins.push({ axis: 'z', i, a: z0 - sp });
+            add({ key: 'sep-' + n.id + '-' + i, role: 'join', name: 'Piso de módulo', mat: c.mat, nid: n.id, sepIndex: i,
+              box: [box.x0, cy0, z0 - t, box.x1, cy1, z0], thin: 'z', grain: 'x', bands: ['y0'] });
+            add({ key: 'sep-' + n.id + '-' + i + 'b', role: 'join', name: 'Techo de módulo', mat: c.mat, nid: n.id, sepIndex: i,
+              box: [box.x0, cy0, z0 - sp, box.x1, cy1, z0 - t], thin: 'z', grain: 'x', bands: ['y0'] });
+          } else if (i < k - 1 && s > 0) {
             add({ key: 'sep-' + n.id + '-' + i, role: 'shelf', name: 'Repisa', mat: n.sepMat || c.mat, nid: n.id, sepIndex: i,
               box: [box.x0, iy0 + (+n.sepSetback || 0), z0 - s, box.x1, box.y1, z0], thin: 'z', grain: 'x', bands: ['y0'] });
           }
-          cur = z0 - s;
+          cur = z0 - sp;
         });
       } else {
         let cur = box.x0;
         n.children.forEach((ch, i) => {
-          const x0 = cur, x1 = cur + sizes[i];
-          layoutNode(ch, { ...inner, x0, x1 }, { ...bounds, l: i === 0 ? bounds.l : between, r: i === k - 1 ? bounds.r : between }, here);
-          if (i < k - 1) handle(i, [x1 + s / 2, yF, box.z0], [x1 + s / 2, yF, box.z1]);
-          if (i < k - 1 && s > 0) {
+          const x0 = cur, x1 = cur + sizes[i], sp = seps[i] || 0;
+          layoutNode(ch, { ...inner, x0, x1 }, { ...bounds, l: i === 0 ? bounds.l : btw(i - 1), r: i === k - 1 ? bounds.r : btw(i) }, here);
+          if (i < k - 1) handle(i, [x1 + sp / 2, yF, box.z0], [x1 + sp / 2, yF, box.z1]);
+          if (i < k - 1 && sp !== s) {
+            // unión de módulos: lateral derecho del módulo de la izquierda y lateral izquierdo del de la derecha
+            joins.push({ axis: 'x', i, a: x1 });
+            const [l0, l1] = sideZ(cn.tr, cn.br), [r0, r1] = sideZ(cn.tl, cn.bl);
+            add({ key: 'sep-' + n.id + '-' + i, role: 'join', name: 'Lateral de módulo', mat: c.mat, nid: n.id, sepIndex: i,
+              box: [x1, cy0, l0, x1 + t, cy1, l1], thin: 'x', grain: 'z', bands: sideBands(cn.tr) });
+            add({ key: 'sep-' + n.id + '-' + i + 'b', role: 'join', name: 'Lateral de módulo', mat: c.mat, nid: n.id, sepIndex: i,
+              box: [x1 + t, cy0, r0, x1 + sp, cy1, r1], thin: 'x', grain: 'z', bands: sideBands(cn.tl) });
+          } else if (i < k - 1 && s > 0) {
             add({ key: 'sep-' + n.id + '-' + i, role: 'divider', name: 'División', mat: n.sepMat || c.mat, nid: n.id, sepIndex: i,
               box: [x1, iy0 + (+n.sepSetback || 0), box.z0, x1 + s, box.y1, box.z1], thin: 'x', grain: 'z', bands: ['y0'] });
           }
-          cur = x1 + s;
+          cur = x1 + sp;
         });
       }
     } else {
@@ -774,7 +879,14 @@ function buildMueble(m, P) {
   let i = 0;
   for (const p of pieces) if (p.kind !== 'hw') p.code = letter + (++i);
 
-  return { m, pieces, spaces, layout, hw, warnings, handles, overlay, cy0 };
+  return { m, pieces, spaces, layout, hw, warnings, handles, overlay, cy0, modules, assembly };
+}
+
+const CORNER_PRESET = { sides: 'side', top: 'top' };
+function cornersOf(c) {
+  if (c.corners) return c.corners;
+  const v = CORNER_PRESET[c.build] || 'side';
+  return { tl: v, tr: v, bl: v, br: v };
 }
 
 function code(i) {
@@ -827,9 +939,10 @@ function groupCuts(rows, matOrder = []) {
   for (const r of rows) {
     const k = [r.mat, r.L, r.A, r.bL, r.bA].join('|');
     let g = map.get(k);
-    if (!g) map.set(k, g = { ...r, qty: 0, codes: [], names: new Set(), muebles: new Set() });
+    if (!g) map.set(k, g = { ...r, qty: 0, codes: [], items: [], names: new Set(), muebles: new Set() });
     g.qty += r.qty;
     g.codes.push(r.qty > 1 ? `${r.code}×${r.qty}` : r.code);
+    g.items.push({ code: r.code, pid: r.pid, qty: r.qty });
     g.names.add(r.name); g.muebles.add(r.mueble);
   }
   const oi = id => { const i = matOrder.indexOf(id); return i < 0 ? 1e9 : i; };
@@ -1907,7 +2020,7 @@ cv.addEventListener('pointerdown', e => {
   g = { type: 'press', x0: p[0], y0: p[1], hit, moved: false, px: iso.panX, py: iso.panY };
   const pc = hit?.piece;
   if (hit?.handle) g.drag = prepDrag(hit.handle);
-  else if (pc && (pc.role === 'shelf' || pc.role === 'divider')) g.drag = prepDrag({ kind: 'sep', mid: pc.mid, nid: pc.nid, i: pc.sepIndex, key: 'h-' + pc.nid + '-' + pc.sepIndex });
+  else if (pc && (pc.role === 'shelf' || pc.role === 'divider' || pc.role === 'join')) g.drag = prepDrag({ kind: 'sep', mid: pc.mid, nid: pc.nid, i: pc.sepIndex, key: 'h-' + pc.nid + '-' + pc.sepIndex });
   else if (pc?.role === 'rod') g.drag = prepDrag({ kind: 'rod', mid: pc.mid, nid: pc.nid, key: 'rod-' + pc.nid });
 });
 
@@ -2144,7 +2257,11 @@ function renderPanel() {
 
   if (piece) el.append(pieceCard(piece, m));
   if (!f) el.append(...muebleSections(m, b));
-  else if (piece && (piece.role === 'shelf' || piece.role === 'divider')) el.append(...splitSections(m, f.node, piece.sepIndex), ...frontSections(m, f));
+  else if (piece && (piece.role === 'shelf' || piece.role === 'divider' || piece.role === 'join')) {
+    el.append(...splitSections(m, f.node, piece.sepIndex));
+    if (f.node === m.root) el.append(transportSection(m, b));
+    el.append(...frontSections(m, f));
+  }
   else el.append(...nodeSections(m, f, b));
   if (b.warnings.length) el.append(section('Avisos', h('ul', { class: 'warn' }, [...new Set(b.warnings)].map(w => h('li', {}, w)))));
   el.scrollTop = keep;
@@ -2180,12 +2297,13 @@ function muebleSections(m, b) {
   ));
   out.push(section('Estructura',
     row('Material', select(matOptions(x => x.t >= 9), c.mat, v => setC(m, 'mat', v))),
-    seg([['sides', 'Laterales enteros'], ['top', 'Techo y piso enteros']], c.build, v => setC(m, 'build', v)),
     row('Techo', toggle(c.top, v => setC(m, 'top', v))),
     row('Piso', toggle(c.bottom, v => setC(m, 'bottom', v))),
     row('Zócalo (alto)', num(c.plinth, v => setC(m, 'plinth', v), { max: 400 })),
     +c.plinth > 0 ? row('Retranqueo zócalo', num(c.plinthSetback, v => setC(m, 'plinthSetback', v), { max: 200 })) : null,
   ));
+  out.push(assemblySection(m, b));
+  out.push(transportSection(m, b));
   out.push(section('Fondo',
     seg([['overlay', 'Clavado'], ['inset', 'Embutido'], ['none', 'Sin fondo']], c.back, v => setC(m, 'back', v)),
     c.back !== 'none' ? row('Material', select(matOptions(), c.backMat, v => setC(m, 'backMat', v))) : null,
@@ -2207,6 +2325,76 @@ function muebleSections(m, b) {
       h('button', { class: 'btn', onclick: () => duplicateMueble(m) }, icon('copy', 16), 'Duplicar'),
       h('button', { class: 'btn danger', onclick: () => deleteMueble(m) }, icon('trash', 16), 'Eliminar'))));
   return out;
+}
+
+// ---------- ensamble ----------
+const JOINTS = [['confirmat', 'Confirmat'], ['tarugo', 'Tarugos'], ['minifix', 'Minifix'], ['tornillo', 'Tornillos']];
+function assemblySection(m, b) {
+  const c = m.carcass, cn = cornersOf(c), a = b.assembly || {};
+  const setCorner = k => {
+    if ((k[0] === 't' && !c.top) || (k[0] === 'b' && !c.bottom)) return toast(k[0] === 't' ? 'El mueble no tiene techo' : 'El mueble no tiene piso');
+    const nc = { ...cn, [k]: cn[k] === 'side' ? 'top' : 'side' };
+    const vals = new Set(Object.values(nc));
+    c.corners = nc; c.build = vals.size > 1 ? 'mixed' : (nc.tl === 'side' ? 'sides' : 'top');
+    commit();
+  };
+  const preset = v => { c.build = v; c.corners = null; commit(); };
+  const jn = (JOINTS.find(j => j[0] === c.joint) || JOINTS[0])[1].toLowerCase();
+  return section('Ensamble',
+    cornerDiagram(c, cn, setCorner),
+    seg([['sides', 'Laterales enteros'], ['top', 'Techo y piso enteros']], c.build, preset),
+    row('Unión', select(JOINTS, c.joint || 'confirmat', v => setC(m, 'joint', v))),
+    row('Repisas', seg([['fija', 'Fijas'], ['regulable', 'Regulables']], c.shelfFix || 'fija', v => setC(m, 'shelfFix', v))),
+    h('p', { class: 'muted small' }, `${a.joints || 0} uniones · ${a.points || 0} ${jn}` + (a.supports ? ` · ${a.supports} soportes de repisa` : '') + (m.qty > 1 ? ' (por unidad)' : '') + '. Toca una esquina del esquema para elegir qué pieza pasa entera.'),
+  );
+}
+
+// Esquema de frente: laterales en azul, techo y piso en ámbar; cada esquina se toca para cambiarla.
+function cornerDiagram(c, cn, onCorner) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+  const Wd = 220, Hd = 150, T = 16, P0 = +c.plinth > 0 ? 14 : 0, X = 40, Y = 16;
+  const svg = el('svg', { viewBox: `0 0 ${Wd + 2 * X} ${Hd + P0 + 2 * Y}`, class: 'corners' });
+  const yb = Y + Hd, sideCol = '#5e9cff', topCol = '#f5b454';
+  const rect = (x0, y0, x1, y1, fill, label) => { if (x1 - x0 > 0 && y1 - y0 > 0) svg.append(el('rect', { x: X + x0, y: y0, width: x1 - x0, height: y1 - y0, fill, rx: 2 }, null)); };
+  const lT = c.top && cn.tl === 'top', rT = c.top && cn.tr === 'top', lB = c.bottom && cn.bl === 'top', rB = c.bottom && cn.br === 'top';
+  rect(0, Y + (lT ? T : 0), T, yb - (lB ? T : 0) + (lB ? 0 : P0), sideCol);
+  rect(Wd - T, Y + (rT ? T : 0), Wd, yb - (rB ? T : 0) + (rB ? 0 : P0), sideCol);
+  if (c.top) rect(cn.tl === 'side' ? T : 0, Y, cn.tr === 'side' ? Wd - T : Wd, Y + T, topCol);
+  if (c.bottom) rect(cn.bl === 'side' ? T : 0, yb - T, cn.br === 'side' ? Wd - T : Wd, yb, topCol);
+  if (P0) rect(lB ? 0 : T, yb + 2, rB ? Wd : Wd - T, yb + P0, '#8a8a90');
+  svg.append(el('text', { x: X + Wd / 2, y: Y + Hd / 2 - 4, class: 'cd-t' }, 'Vista de frente'));
+  svg.append(el('text', { x: X + Wd / 2, y: Y + Hd / 2 + 13, class: 'cd-s' }, 'azul: laterales · ámbar: techo y piso'));
+  const corners = [['tl', 0, Y], ['tr', Wd, Y], ['bl', 0, yb], ['br', Wd, yb]];
+  for (const [k, x, y] of corners) {
+    const off = (k[0] === 't' && !c.top) || (k[0] === 'b' && !c.bottom);
+    const g = el('g', { class: 'cd-c' + (off ? ' off' : ''), role: 'button', 'aria-label': 'Cambiar esquina' });
+    const cx = X + x + (k[1] === 'l' ? T / 2 : -T / 2), cy = y + (k[0] === 't' ? T / 2 : -T / 2);
+    g.append(el('circle', { cx, cy, r: 19 }));
+    g.append(el('text', { x: cx + (k[1] === 'l' ? -30 : 30), y: cy + 4, class: 'cd-k' }, off ? '' : cn[k] === 'side' ? 'lateral' : (k[0] === 't' ? 'techo' : 'piso')));
+    g.addEventListener('click', () => onCorner(k));
+    svg.append(g);
+  }
+  return svg;
+}
+
+// ---------- transporte: separar en módulos ----------
+function transportSection(m, b) {
+  const r = m.root, mods = b.modules || [];
+  const pieces = b.pieces.filter(p => p.kind !== 'hw');
+  const longest = pieces.reduce((a, p) => { const d = [p.box[3] - p.box[0], p.box[4] - p.box[1], p.box[5] - p.box[2]].sort((x, y) => y - x); return d[0] > a.d ? { d: d[0], p } : a; }, { d: 0, p: null });
+  const canSplit = r.split && !r.sepVirtual && r.children.length > 1;
+  const isH = r.split === 'h';
+  return section('Transporte',
+    mods.length ? h('div', { class: 'mods' }, mods.map(q => h('div', { class: 'row' }, h('span', { class: 'lbl' }, `Módulo ${q.n}`),
+      h('b', {}, `${fmt(q.box[3] - q.box[0])} × ${fmt(q.box[5] - q.box[2])} × ${fmt(q.box[4] - q.box[1])}`)))) : null,
+    canSplit ? h('div', { class: 'sizes' }, r.children.slice(1).map((ch, i) => row(
+      `Separar entre ${i + 1} y ${i + 2}`, toggle(!!ch.modStart, v => { ch.modStart = v; commit(); toast(v ? 'Separado en módulos: la ' + (isH ? 'repisa' : 'división') + ' pasa a ser dos tableros' : 'Módulos unidos'); })))) : null,
+    h('p', { class: 'muted small' }, (canSplit
+      ? `Separa el mueble en módulos que se transportan por separado: en cada corte, la ${isH ? 'repisa' : 'división'} pasa a ser dos tableros de estructura y los ${isH ? 'laterales y el fondo' : 'techos, pisos, zócalo y fondo'} se cortan en dos. La medida exterior no cambia.`
+      : 'Para separar en módulos, divide primero el interior con repisas o divisiones.')
+      + (longest.p ? ` Pieza más larga: ${fmt(longest.d)} mm (${longest.p.code}).` : '')),
+  );
 }
 
 function duplicateMueble(m) {
@@ -2455,7 +2643,7 @@ function computeNest() {
   for (const r of rows) {
     const mt = mat(r.mat);
     if (!byMat.has(mt.id)) byMat.set(mt.id, []);
-    for (let q = 0; q < r.qty; q++) byMat.get(mt.id).push({ w: r.L, h: r.A, rot: !mt.grain, code: r.code, name: r.name, mueble: r.mueble, bL: r.bL, bA: r.bA });
+    for (let q = 0; q < r.qty; q++) byMat.get(mt.id).push({ w: r.L, h: r.A, rot: !mt.grain, code: r.code, name: r.name, mueble: r.mueble, bL: r.bL, bA: r.bA, pid: r.pid });
   }
   const res = [];
   for (const [id, parts] of byMat) {
@@ -2488,6 +2676,7 @@ function renderCuts() {
     h('div', { class: 'grid3 noprint' },
       h('label', {}, h('span', {}, 'Espesor de sierra'), num(S.kerf, v => { S.kerf = v; commit(); }, { max: 10 })),
       h('label', {}, h('span', {}, 'Refilado por borde'), num(S.trim, v => { S.trim = v; commit(); }, { max: 50 }))),
+    h('p', { class: 'muted small noprint' }, 'Toca una pieza o su código para ver a qué mueble y parte pertenece.'),
     h('div', { class: 'stats' },
       stat(totalSheets, totalSheets === 1 ? 'plancha' : 'planchas'),
       stat(res.reduce((a, r) => a + r.parts, 0), 'piezas'),
@@ -2513,7 +2702,8 @@ function sheetSVG(r, s, i) {
   const fg = luminance(r.mat.color) > 0.5 ? '#222' : '#f2f2f2';
   for (const p of s.placed) {
     const x = p.x + trim, y = p.y + trim;
-    const gEl = el('g', {});
+    const gEl = el('g', { class: 'hit' });
+    gEl.addEventListener('click', () => pieceInfo(p.part.pid));
     gEl.append(el('rect', { x, y, width: p.w, height: p.h, fill: r.mat.color, class: 'part' }));
     // tapacantos: cantos largos (horizontales si no está girada)
     const lw = Math.max(6, Math.min(p.w, p.h) * 0.04);
@@ -2536,7 +2726,57 @@ function sheetSVG(r, s, i) {
     gEl.append(el('title', {}, `${pl.code} · ${pl.name} (${pl.mueble}) · ${fmt(pl.w)} × ${fmt(pl.h)}${p.rot ? ' · girada' : ''}`));
     svg.append(gEl);
   }
-  return h('figure', { class: 'sheet-card' }, svg, h('figcaption', {}, h('b', {}, `Plancha ${i + 1}`), ` · ${s.placed.length} piezas · ${Math.round(s.util * 100)}%`));
+  // leyenda: código → pieza y mueble (también sale impresa)
+  const seen = new Map();
+  for (const q of s.placed) { const k = q.part.code; seen.set(k, { part: q.part, n: (seen.get(k)?.n || 0) + 1 }); }
+  const legend = h('div', { class: 'legend' }, [...seen.values()].map(({ part, n }) => h('button', { class: 'lg', onclick: () => pieceInfo(part.pid) },
+    h('b', {}, part.code), h('span', {}, `${part.name}${n > 1 ? ` ×${n}` : ''}`), h('small', {}, part.mueble))));
+  return h('figure', { class: 'sheet-card' }, svg, h('figcaption', {}, h('b', {}, `Plancha ${i + 1}`), ` · ${s.placed.length} piezas · ${Math.round(s.util * 100)}%`), legend);
+}
+
+// ---------- ficha de una pieza: a qué mueble y parte pertenece ----------
+function piecePath(m, nid) {
+  const f = nid ? find(m.root, nid) : null;
+  if (!f) return null;
+  const extra = n => n.front?.type === 'door' && n.split ? ' con puerta' : '';
+  return f.path.map((n, i) => (i ? `${f.path[i - 1].children.indexOf(n) + 1} · ${nodeName(n, f.path[i - 1])}` : 'Interior') + extra(n)).join(' › ');
+}
+function pieceInfo(pid) {
+  const mid = pid.split(':')[0], m = mueble(mid), b = builds.get(mid);
+  const p = b?.pieces.find(x => x.id === pid);
+  if (!m || !p) return;
+  const r = cutList(P, builds).find(x => x.pid === pid), mt = mat(p.mat);
+  const cv2 = h('canvas', { class: 'thumb' });
+  const where = piecePath(m, p.nid);
+  const info = [
+    ['Mueble', m.name + (m.qty > 1 ? ` (×${m.qty})` : '')],
+    p.mod ? ['Módulo', `Módulo ${p.mod}`] : null,
+    where ? ['Ubicación', where] : null,
+    ['Medida de corte', `${fmt(r.L)} × ${fmt(r.A)} × ${fmt(r.E)} mm`],
+    ['Material', mt.name + (mt.grain ? ' · el largo sigue la veta' : '')],
+    ['Tapacanto', r.bL || r.bA ? bandTxt(r) : 'sin tapacanto'],
+  ].filter(Boolean);
+  modal(`${p.code} · ${p.name}`, close => h('div', { class: 'col' },
+    cv2,
+    h('div', { class: 'kv' }, info.map(([k, v]) => h('div', { class: 'row' }, h('span', { class: 'lbl' }, k), h('b', {}, v)))),
+    h('div', { class: 'btns' }, h('button', { class: 'btn primary', onclick: () => { close(); showPiece(m, p); } }, 'Ver en el diseño')),
+  ));
+  requestAnimationFrame(() => {
+    const ti = new Iso(cv2);
+    ti.vi = view.vi;
+    const items = b.pieces.map(q => ({ ...q, color: q.color || mat(q.mat).color, focus: q.id === pid }));
+    ti.setScene(items, [], [{ mid, ox: 0, W: m.W, H: m.H, D: m.D }], []);
+    ti.fit({ t: 14, b: 14, l: 14, r: 14 });
+    ti.draw({ fronts: p.front ? 'closed' : 'ghost', selPiece: pid, dim: true, dims: false, labels: false, handleMid: null });
+  });
+}
+function showPiece(m, p) {
+  P.active = m.id;
+  sel = { mid: m.id, pid: p.id, nid: p.nid || null };
+  if (!p.front && view.fronts === 'closed' && p.nid && find(m.root, p.nid)?.path.some(x => x.front)) { view.fronts = 'ghost'; saveView(); }
+  if (['drawerSide', 'drawerBox', 'drawerBottom', 'back'].includes(p.role) && view.fronts === 'closed') { view.fronts = 'ghost'; saveView(); }
+  setTab('design');
+  rebuild(); iso.fit(); renderChips(); renderViewbar(); renderPanel(); draw();
 }
 
 // ---------- lista ----------
@@ -2558,7 +2798,7 @@ function renderList() {
       h('div', { class: 'btns noprint' },
         h('button', { class: 'btn', onclick: () => window.print() }, icon('print', 16), 'Imprimir'),
         h('button', { class: 'btn', onclick: exportCSV }, icon('down', 16), 'CSV'))),
-    h('p', { class: 'muted' }, 'Largo sigue la veta. Tapacanto: cuántos cantos del largo y del ancho van enchapados.'),
+    h('p', { class: 'muted' }, 'Largo sigue la veta. Tapacanto: cuántos cantos del largo y del ancho van enchapados. Toca un código para ver dónde va la pieza.'),
     [...byMat].map(([mid, list]) => {
       const mt = mat(mid);
       return h('div', { class: 'matblock' },
@@ -2567,7 +2807,7 @@ function renderList() {
           h('thead', {}, h('tr', {}, ['Cant.', 'Largo', 'Ancho', 'Tapacanto', 'Pieza', 'Códigos'].map(x => h('th', {}, x)))),
           h('tbody', {}, list.map(g => h('tr', {},
             h('td', { class: 'n' }, g.qty), h('td', { class: 'n' }, fmt(g.L)), h('td', { class: 'n' }, fmt(g.A)),
-            h('td', {}, bandCell(g)), h('td', {}, [...g.names].join(', '), h('small', {}, [...g.muebles].join(', '))), h('td', { class: 'codes' }, g.codes.join(' ')))))))
+            h('td', {}, bandCell(g)), h('td', {}, [...g.names].join(', '), h('small', {}, [...g.muebles].join(', '))), h('td', { class: 'codes' }, g.items.map(it => h('button', { class: 'code', onclick: () => pieceInfo(it.pid) }, it.qty > 1 ? `${it.code}×${it.qty}` : it.code))))))))
       );
     }),
     h('h2', {}, 'Herrajes'),
@@ -2783,7 +3023,7 @@ function deleteSelection() {
   const piece = sel.pid ? b.pieces.find(p => p.id === sel.pid) : null;
   const f = sel.nid ? find(m.root, sel.nid) : null;
   if (!f) return;
-  if (piece && (piece.role === 'shelf' || piece.role === 'divider')) { removeSeparator(f.node, piece.sepIndex, b.layout.get(f.node.id).sep); sel = { mid: m.id, nid: f.node.id }; }
+  if (piece && (piece.role === 'shelf' || piece.role === 'divider' || piece.role === 'join')) { removeSeparator(f.node, piece.sepIndex, b.layout.get(f.node.id).sep); sel = { mid: m.id, nid: f.node.id }; }
   else if (f.node.front) f.node.front = null;
   else if (f.node.split || f.node.rod) clearNode(f.node);
   else return;
