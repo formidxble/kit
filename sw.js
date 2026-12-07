@@ -1,6 +1,6 @@
 // Guarda las apps en el teléfono para que abran sin internet.
 // Muestra la copia guardada al instante y la actualiza en segundo plano.
-const CACHE = 'kit-v12';
+const CACHE = 'kit-v13';
 const FILES = ['./', './index.html', './icon.png', './avatar.jpg', './vidas/', './vidas/index.html', './vidas/icon.png',
   './muebles/', './muebles/index.html', './muebles/icon.png',
   './calendario/', './calendario/index.html', './calendario/icon.png', './calendario/CalendarioSemanal.js'];
