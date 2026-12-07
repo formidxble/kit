@@ -5,7 +5,10 @@ Kit es una colección de mini apps en HTML para usar desde el iPhone como apps d
 ## Estructura
 
 ```
-index.html      Índice "Kit": una tarjeta por app. Ícono: icon.png (cohete, 180×180)
+index.html      Índice "Kit formidable": encabezado con el cohete, título y avatar, y una tarjeta por app.
+                Fondo blanco o negro según el tema del dispositivo (variables CSS + prefers-color-scheme).
+                Ícono: icon.png (cohete, 180×180)
+avatar.jpg      Retrato del dueño (zorro), 240×240, en el encabezado del índice
 sw.js           Service worker compartido: hace que las apps abran sin internet
 .nojekyll       Pages sirve los archivos tal cual
 vidas/          Contador de vidas de Magic
@@ -23,7 +26,7 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
   - iOS lee el estilo de barra y el ícono **solo al agregar la app a la pantalla de inicio**. Si cambian, el usuario tiene que eliminar el ícono y volver a agregarlo.
 - **Sin conexión**: cada página registra `sw.js` (desde una subcarpeta, `../sw.js`). El service worker responde con la copia guardada y la actualiza en segundo plano, así que un cambio se ve en la segunda apertura.
   - Al agregar una app, suma sus archivos a `FILES` en `sw.js`.
-  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v8` → `kit-v9`).
+  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v9` → `kit-v10`).
 - **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su tarjeta en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
 
 ## App `vidas/` — contador de vidas de Magic
