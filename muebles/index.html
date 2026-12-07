@@ -435,6 +435,31 @@ function makeDrawers(n, count) {
   n.children = Array.from({ length: count }, () => node({ front: drawerFront() }));
 }
 
+// Prepara n para apilar módulos de arriba a abajo (separados por repisas): si n ya es una
+// columna de repisas la devuelve tal cual; si no, mueve su contenido a un hijo. La puerta queda en n.
+function stackFor(n) {
+  if (n.split === 'h' && !n.sepVirtual) return n;
+  const c = node({ split: n.split, children: n.children, sepVirtual: n.sepVirtual, sepMat: n.sepMat, sepSetback: n.sepSetback,
+    rod: n.rod, rodZ: n.rodZ, front: n.front?.type === 'drawer' ? n.front : null });
+  Object.assign(n, { split: 'h', sepVirtual: false, children: [c], rod: false, rodZ: null, sepMat: null, sepSetback: 0 });
+  if (n.front?.type === 'drawer') n.front = null;
+  return n;
+}
+
+// Agrega un módulo arriba o abajo de lo que ya tiene el espacio: 'space' (espacio con repisa),
+// 'rod' (espacio con barra) o 'drawers' (cajonera de count cajones, alto total size).
+function addModule(n, kind, where, count = 3, size = null) {
+  const col = stackFor(n);
+  let ch;
+  if (kind === 'rod') ch = node({ rod: true });
+  else if (kind === 'drawers') ch = count > 1
+    ? node({ split: 'h', sepVirtual: true, size, children: Array.from({ length: count }, () => node({ front: drawerFront() })) })
+    : node({ front: drawerFront(), size });
+  else ch = node();
+  if (where === 'top') col.children.unshift(ch); else col.children.push(ch);
+  return ch;
+}
+
 function setChildCount(n, count) {
   count = Math.max(1, Math.min(30, count | 0));
   const tmpl = n.children[n.children.length - 1];
@@ -597,12 +622,12 @@ function buildMueble(m, P) {
   function layoutNode(n, box, bounds, covered) {
     const here = covered || !!n.front;
     const fm = n.front ? mat(n.front.mat || c.frontMat) : null;
-    // con frente embutido el interior empieza detrás del frente
-    const iy0 = box.y0 + (fm && !overlay ? fm.t : 0);
+    // con frente embutido (o interior, detrás de una puerta) el interior empieza detrás del frente
+    const iy0 = box.y0 + (fm && (!overlay || covered) ? fm.t : 0);
     const inner = { ...box, y0: iy0 };
     const L = { box, inner, bounds, sizes: null, axis: null, sep: 0 };
     layout.set(n.id, L);
-    if (n.front) makeFront(n, box, bounds, fm);
+    if (n.front) makeFront(n, box, bounds, fm, covered);
 
     if (n.split && n.children.length) {
       const axis = n.split === 'h' ? 'z' : 'x';
@@ -632,7 +657,7 @@ function buildMueble(m, P) {
       L.sizes = sizes; L.axis = axis; L.sep = s;
       const between = { t: s, ext: false };
       // tirador para arrastrar: canto delantero de la repisa, o la junta entre cajones
-      const yF = s > 0 ? iy0 + (+n.sepSetback || 0) : (overlay ? cy0 - tfMax : iy0);
+      const yF = s > 0 ? iy0 + (+n.sepSetback || 0) : (overlay && !here ? cy0 - tfMax : iy0);
       const handle = (i, a, b) => handles.push({ key: 'h-' + n.id + '-' + i, kind: 'sep', mid: m.id, nid: n.id, i, axis, virtual: s === 0, covered: s > 0 ? here : covered, a, b });
       if (axis === 'z') {
         let cur = box.z1;
@@ -685,10 +710,10 @@ function buildMueble(m, P) {
     }
   }
 
-  function makeFront(n, box, bounds, fm) {
+  function makeFront(n, box, bounds, fm, covered) {
     const f = n.front, g = +S.gap || 0, tf = fm.t;
     let x0, x1, z0, z1, y0, y1;
-    if (overlay) {
+    if (overlay && !covered) {
       // cubre el canto de la pieza vecina: entera si es exterior, la mitad si es interior
       const e = s => bounds[s].ext ? bounds[s].t : bounds[s].t / 2 - g / 2;
       x0 = box.x0 - e('l'); x1 = box.x1 + e('r'); z0 = box.z0 - e('b'); z1 = box.z1 + e('t');
@@ -719,7 +744,7 @@ function buildMueble(m, P) {
       if (p && f.handle !== false) hw.push({ key: 'handle', name: 'Tirador', qty: 1 });
       // caja del cajón
       const bm = mat(c.drawerMat), bt = bm.t, bot = mat(c.drawerBottomMat), bbt = bot.t;
-      const by0 = overlay ? box.y0 : box.y0 + tf;
+      const by0 = overlay && !covered ? box.y0 : box.y0 + tf;
       const depth = box.y1 - by0 - 10;
       let len = SLIDES.filter(v => v <= depth).pop();
       if (!len) { len = Math.floor(depth / 10) * 10; warnings.push(`Cajón con poca profundidad (${Math.round(depth)} mm): no hay corredera estándar`); }
@@ -1647,6 +1672,7 @@ let hover = null;
 let tab = 'design';
 let addCount = 1;
 let drawerCount = 3;
+let addWhere = 'bottom';
 const view = Object.assign({ vi: 0, fronts: 'closed', dims: true, all: false }, safeJSON(localStorage.getItem(LS_VIEW)) || {});
 let hist = [], hi = -1;
 let nestCache = null;
@@ -2145,29 +2171,65 @@ function nodeSections(m, f, b) {
 
   if (!n.split) {
     const busy = n.front?.type === 'drawer';
-    out.push(section('Agregar',
+    out.push(section('Dividir',
       h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Cantidad'), h('div', { class: 'ctl' }, stepper(addCount, v => { addCount = v; renderPanel(); }, 1, 12))),
       h('div', { class: 'acts' },
         actBtn('shelf', addCount > 1 ? `${addCount} repisas` : 'Repisa', () => { splitNode(n, 'h', addCount); sel = { mid: m.id, nid: n.id }; reveal(f); commit(); }, busy),
         actBtn('divider', addCount > 1 ? `${addCount} divisiones` : 'División', () => { splitNode(n, 'v', addCount); sel = { mid: m.id, nid: n.id }; reveal(f); commit(); }, busy),
       ),
+    ));
+    out.push(section('Llenar',
       h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Cajones'), h('div', { class: 'ctl' }, stepper(drawerCount, v => { drawerCount = v; renderPanel(); }, 1, 10))),
       h('div', { class: 'acts' },
         actBtn('drawers', drawerCount > 1 ? `${drawerCount} cajones` : '1 cajón', () => {
-          if (hasFrontAbove(f)) return toast('Este espacio está detrás de una puerta: quítala primero');
-          makeDrawers(n, drawerCount); sel = { mid: m.id, nid: n.id }; commit();
+          makeDrawers(n, drawerCount); sel = { mid: m.id, nid: n.id }; reveal(f); commit();
         }),
         actBtn('rod', n.rod ? 'Quitar barra' : 'Barra de colgar', () => { n.rod = !n.rod; if (n.rod) reveal(f); commit(); }, busy),
       ),
       n.rod ? row('Barra: distancia al techo', num(n.rodZ ?? 60, v => { n.rodZ = v; commit(); }, { min: 25, max: Math.max(25, bx.z1 - bx.z0 - 25) })) : null,
       n.rod ? h('p', { class: 'muted small' }, 'También puedes arrastrar la barra en el dibujo.') : null,
+      busy && hasFrontAbove(f) ? h('p', { class: 'muted small' }, 'Cajón interior: queda detrás de la puerta. Revisa que las bisagras no choquen con el frente.') : null,
       (n.rod || busy) ? h('button', { class: 'btn wide', onclick: () => { clearNode(n); commit(); } }, 'Vaciar espacio') : null,
     ));
+    out.push(combineSection(m, f, b, false));
   } else {
     out.push(...splitSections(m, n, null));
+    out.push(combineSection(m, f, b, true));
   }
   out.push(...frontSections(m, f));
   return out;
+}
+
+// Combinar en columna: barra, cajones o un espacio arriba o abajo de lo que ya tiene el espacio
+function combineSection(m, f, b, withCount) {
+  const n = f.node, L = b.layout.get(n.id);
+  const add = (kind) => {
+    let size = null;
+    if (kind === 'drawers') {
+      const st = n.split === 'h' && !n.sepVirtual;
+      const t = st && L.sep ? L.sep : mat(n.sepMat || m.carcass.mat).t;
+      const kids = st ? n.children : [n];
+      const fixed = st ? kids.reduce((a, c) => a + (c.size != null ? +c.size : 0), 0) : 0;
+      const autos = st ? kids.filter(c => c.size == null).length : 1;
+      const free = (L.inner.z1 - L.inner.z0) - fixed - t * kids.length - 150 * autos;
+      size = Math.round(Math.min(drawerCount * 170, free));
+      if (size < drawerCount * 90) return toast(`No caben ${drawerCount > 1 ? drawerCount + ' cajones' : 'un cajón'} aquí`);
+    }
+    addModule(n, kind, addWhere, drawerCount, size);
+    sel = { mid: m.id, nid: n.id };
+    reveal(f);
+    commit();
+  };
+  return section('Combinar en columna',
+    seg([['top', 'Arriba'], ['bottom', 'Abajo']], addWhere, v => { addWhere = v; renderPanel(); }),
+    withCount ? h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Cajones'), h('div', { class: 'ctl' }, stepper(drawerCount, v => { drawerCount = v; renderPanel(); }, 1, 10))) : null,
+    h('div', { class: 'acts' },
+      actBtn('rod', 'Barra', () => add('rod')),
+      actBtn('drawers', drawerCount > 1 ? `${drawerCount} cajones` : '1 cajón', () => add('drawers')),
+      actBtn('shelf', 'Espacio', () => add('space')),
+    ),
+    h('p', { class: 'muted small' }, `Suma ${addWhere === 'top' ? 'encima' : 'debajo'} de lo que ya hay, separado por una repisa. Por ejemplo: barra arriba, repisas al medio y cajones abajo. Usa Subir y Bajar en cada espacio para reordenar.`),
+  );
 }
 
 function actBtn(ic, label, run, disabled) {
@@ -2203,7 +2265,7 @@ function splitSections(m, n, sepIndex) {
     !virt ? row('Material', select(matOptions(x => x.t >= 9), n.sepMat || m.carcass.mat, v => { n.sepMat = v === m.carcass.mat ? null : v; commit(); })) : null,
     !virt ? row('Retranqueo delantero', num(n.sepSetback, v => { n.sepSetback = v; commit(); }, { max: 300 })) : null,
     h('div', { class: 'sizes' }, n.children.map((ch, i) => h('div', { class: 'row' },
-      h('button', { class: 'lbl link', onclick: () => { sel = { mid: m.id, nid: ch.id }; draw(); renderPanel(); } }, `${unit} ${i + 1}${isH && i === 0 ? ' (arriba)' : ''}`),
+      h('button', { class: 'lbl link', onclick: () => { sel = { mid: m.id, nid: ch.id }; draw(); renderPanel(); } }, (virt ? `${unit} ${i + 1}` : `${i + 1} · ${nodeName(ch, n)}`) + (isH && i === 0 ? ' (arriba)' : '')),
       h('div', { class: 'ctl' }, num(sizes[i], v => { ch.size = v; commit(); }, { min: 10, max: 6000 }),
         h('button', { class: 'pill' + (ch.size == null ? ' on' : ''), onclick: () => { ch.size = ch.size == null ? Math.round(sizes[i]) : null; commit(); } }, 'Auto'))))),
     L.gap > 0 ? h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Libre arriba'),
@@ -2226,7 +2288,7 @@ function reveal(f) {
   toast('Frentes transparentes para ver y mover el interior');
 }
 function hasFrontAbove(f) { return f.path.slice(0, -1).some(x => x.front); }
-function hasFrontBelow(n) { let r = false; n.children.forEach(c => walk(c, x => { if (x.front) r = true; })); return r; }
+function hasDoorBelow(n) { let r = false; n.children.forEach(c => walk(c, x => { if (x.front?.type === 'door') r = true; })); return r; }
 
 function frontSections(m, f) {
   const n = f.node;
@@ -2235,8 +2297,9 @@ function frontSections(m, f) {
   const opts = [['none', 'Sin frente'], ['door', 'Puerta']];
   if (!n.split) opts.push(['drawer', 'Cajón']);
   const setType = v => {
-    if (v !== 'none' && hasFrontAbove(f)) return toast('Ya hay un frente que cubre este espacio');
-    if (v !== 'none' && hasFrontBelow(n)) return toast('Hay frentes dentro de este espacio: quítalos primero');
+    // los cajones pueden ir detrás de una puerta (cajones interiores); una puerta no puede ir detrás de otra
+    if (v === 'door' && hasFrontAbove(f)) return toast('Ya hay una puerta que cubre este espacio');
+    if (v === 'door' && hasDoorBelow(n)) return toast('Hay puertas dentro de este espacio: quítalas primero');
     if (v === 'none') n.front = null;
     else if (v === 'door') { const w = builds.get(m.id).layout.get(n.id).box; n.front = door(w.x1 - w.x0 > 600 ? 2 : 1); n.rod = n.rod; }
     else { n.front = drawerFront(); n.rod = false; }
@@ -2670,6 +2733,7 @@ start();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 
 // para depurar desde la consola
-window.__muebles = { get P() { return P; }, iso, get builds() { return builds; }, get sel() { return sel; } };
+window.__muebles = { get P() { return P; }, iso, get builds() { return builds; }, get sel() { return sel; },
+  select(nid) { sel = { mid: P.active, nid }; draw(); renderPanel(); } };
 </script>
 </body></html>
