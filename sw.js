@@ -1,8 +1,9 @@
 // Guarda las apps en el teléfono para que abran sin internet.
 // Muestra la copia guardada al instante y la actualiza en segundo plano.
-const CACHE = 'kit-v13';
+const CACHE = 'kit-v15';
 const FILES = ['./', './index.html', './icon.png', './avatar.jpg', './vidas/', './vidas/index.html', './vidas/icon.png',
-  './muebles/', './muebles/index.html', './muebles/icon.png'];
+  './muebles/', './muebles/index.html', './muebles/icon.png',
+  './widget/', './widget/index.html', './widget/icon.png', './widget/CalendarioSemanal.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
