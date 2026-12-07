@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Muebles">
+<meta name="theme-color" content="#000">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="app.css">
+<title>Muebles</title>
+</head><body data-tab="design">
+<header id="top">
+  <div class="bar">
+    <a class="ib back" href="../" aria-label="Volver a Kit"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></a>
+    <input id="pname" aria-label="Nombre del proyecto" spellcheck="false">
+    <span id="sync" class="sync"></span>
+    <nav id="tabs">
+      <button data-tab="design" class="on">Diseño</button>
+      <button data-tab="materials">Materiales</button>
+      <button data-tab="cuts">Cortes</button>
+      <button data-tab="list">Lista</button>
+    </nav>
+    <div class="tools">
+      <button id="undo" class="ib" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"></button>
+      <button id="redo" class="ib" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer"></button>
+      <button id="more" class="ib" title="Archivo" aria-label="Archivo"></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="tab-design" class="tab">
+    <div id="stage">
+      <div id="chips"></div>
+      <canvas id="cv"></canvas>
+      <div id="viewbar"></div>
+      <div id="empty" hidden>
+        <p>Empieza por el volumen exterior del mueble.</p>
+        <button id="emptyBtn" class="btn primary">Crear mueble</button>
+      </div>
+    </div>
+    <aside id="panel"></aside>
+  </section>
+  <section id="tab-materials" class="tab" hidden></section>
+  <section id="tab-cuts" class="tab" hidden></section>
+  <section id="tab-list" class="tab" hidden></section>
+</main>
+
+<input id="fileIn" type="file" accept=".json,application/json" hidden>
+<div id="modal"></div>
+<div id="menu"></div>
+<div id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body></html>
