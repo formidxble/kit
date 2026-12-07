@@ -1,6 +1,6 @@
 // Guarda las apps en el teléfono para que abran sin internet.
 // Muestra la copia guardada al instante y la actualiza en segundo plano.
-const CACHE = 'kit-v6';
+const CACHE = 'kit-v7';
 const FILES = ['./', './index.html', './icon.png', './vidas/', './vidas/index.html', './vidas/icon.png'];
 
 self.addEventListener('install', e => {
