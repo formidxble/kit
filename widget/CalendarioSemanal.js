@@ -5,116 +5,86 @@
 /*
  * CalendarioSemanal — tu semana en el fondo de la pantalla de bloqueo (Scriptable, iOS)
  *
- * Lee tu calendario y dibuja los eventos en columnas, una por cada día que elijas,
- * sobre una imagen del tamaño de tu pantalla. Deja libre la parte de arriba para la hora.
+ * Lee tu calendario y dibuja los eventos en columnas, una por día, sobre una imagen del
+ * tamaño de tu pantalla. Deja libre la parte de arriba para la hora.
  *
- * - Desde un atajo ("Run Script" de Scriptable): entrega la imagen en base64 para que el
- *   atajo la ponga de fondo de pantalla. También la guarda en iCloud Drive/Scriptable/CalendarioFondo.jpg.
- * - Dentro de la app: muestra un menú con vista previa y para elegir una foto de fondo.
+ * - Dentro de la app: abre un menú para configurarlo todo (horarios, calendarios, colores,
+ *   foto de fondo) y ver la vista previa. Los ajustes se guardan en el teléfono.
+ * - Desde un atajo ("Run Script" de Scriptable): genera la imagen con esos ajustes y la entrega
+ *   en base64 para que el atajo la ponga de fondo. También la guarda en
+ *   iCloud Drive/Scriptable/CalendarioFondo.jpg.
  *
- * Parámetro (campo "Parameter" de la acción "Run Script"), todo opcional, separado por ";":
- *   dias=1,3,5            días a mostrar: 1 = lun … 7 = dom (también "1-5" o "lun,mie,vie")
- *   max=5                 máximo de eventos por día
- *   cals=Trabajo,Personal calendarios a incluir (por nombre); vacío = todos
- *   y=36                  dónde empieza el calendario, en % del alto de la pantalla
- *   debug=1               usa eventos de ejemplo en vez del calendario real
- *
- * Ejemplo: dias=1,3,5;max=5;cals=Trabajo,Personal
+ * Horarios: cada uno empieza un día de la semana a una hora y dura hasta que empieza el
+ * siguiente. Dice qué días se muestran mientras rige. Por ejemplo:
+ *   desde domingo 20:00    → lun, mar, mié, jue
+ *   desde miércoles 20:00  → jue, vie, sáb, dom
  */
 
-// ============================ CONFIG ============================
-// Valores por defecto. El parámetro del atajo los reemplaza.
-const CONFIG = {
-  dias: [1, 2, 3, 4, 5],   // 1 = lun, 2 = mar, 3 = mié, 4 = jue, 5 = vie, 6 = sáb, 7 = dom
+// Pon true para usar eventos de ejemplo sin acceso al calendario (también hay un interruptor en el menú).
+const DEBUG = false;
+
+// Ajustes iniciales, antes de cambiar nada en el menú.
+const AJUSTES_INICIALES = {
+  horarios: [{ dia: 1, hora: 0, min: 0, dias: [1, 2, 3, 4, 5] }], // desde lunes 00:00 → lun a vie
+  calendarios: null,       // null = todos; si no, lista de { id, titulo }
+  coloresCalendario: true, // true = color de cada calendario; false = un solo color
+  color: "#0A84FF",        // ese color único
   max: 6,                  // máximo de eventos por día
-  cals: [],                // nombres de calendarios, ej. ["Trabajo", "Personal"]; [] = todos
   y: 36,                   // inicio del calendario, en % del alto de la pantalla (arriba queda la hora)
   alto: 44,                // alto máximo del calendario, en % del alto de la pantalla
-  colorFondo: "#111114",   // color de fondo si no eliges una foto
+  colorFondo: "#111114",   // fondo si no hay foto
   oscurecer: 0.25,         // cuánto oscurecer la foto de fondo, de 0 a 1
+  ejemplo: false,          // usar eventos de ejemplo
 };
 
-// Pon true para ver eventos de ejemplo sin acceso al calendario real.
-const DEBUG = false;
-// ================================================================
-
 const DIAS_ABR = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-const NOMBRES_DIA = { lun: 1, mar: 2, mie: 3, jue: 4, vie: 5, sab: 6, dom: 7 };
-const ARCHIVO_FOTO = "calendario-fondo-base.jpg"; // foto elegida, en el almacenamiento local de Scriptable
-const ARCHIVO_SALIDA = "CalendarioFondo.jpg";      // última imagen generada, en iCloud Drive/Scriptable
+const DIAS_NOMBRE = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const PALETA = [
+  ["Azul", "#0A84FF"], ["Verde", "#30D158"], ["Naranja", "#FF9F0A"], ["Rojo", "#FF453A"],
+  ["Morado", "#BF5AF2"], ["Rosa", "#FF375F"], ["Celeste", "#64D2FF"], ["Gris", "#8E8E93"],
+];
+const ARCHIVO_AJUSTES = "calendario-semanal-ajustes.json"; // en el almacenamiento local de Scriptable
+const ARCHIVO_FOTO = "calendario-fondo-base.jpg";          // foto elegida, también local
+const ARCHIVO_SALIDA = "CalendarioFondo.jpg";               // última imagen generada, en iCloud Drive/Scriptable
 
 const BLANCO = new Color("#FFFFFF");
 const GRIS = new Color("#A1A1A6");
 
-// ---------------------------------------------------------------
-// Parámetros
-// ---------------------------------------------------------------
-
 function normalizar(s) {
-  return String(s).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return String(s).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
-function leerDias(valor) {
-  const dias = [];
-  for (const parte of valor.split(",")) {
-    const p = normalizar(parte);
-    if (!p) continue;
-    const rango = p.match(/^(\d)\s*-\s*(\d)$/);
-    if (rango) {
-      const a = Number(rango[1]);
-      const b = Number(rango[2]);
-      for (let d = Math.min(a, b); d <= Math.max(a, b); d++) dias.push(d);
-    } else if (NOMBRES_DIA[p.slice(0, 3)]) {
-      dias.push(NOMBRES_DIA[p.slice(0, 3)]);
-    } else {
-      dias.push(Number(p));
-    }
-  }
-  const validos = dias.filter((d) => Number.isInteger(d) && d >= 1 && d <= 7);
-  return Array.from(new Set(validos));
+// ---------------------------------------------------------------
+// Ajustes (se guardan en un archivo JSON local)
+// ---------------------------------------------------------------
+
+function rutaLocal(nombre) {
+  const fm = FileManager.local();
+  return fm.joinPath(fm.documentsDirectory(), nombre);
 }
 
-function leerParametros(entrada) {
-  const op = {
-    dias: CONFIG.dias.slice(),
-    max: CONFIG.max,
-    cals: CONFIG.cals.slice(),
-    y: CONFIG.y,
-    alto: CONFIG.alto,
-    debug: DEBUG,
-  };
-  let texto = entrada;
-  // Un atajo también puede mandar un diccionario: {"dias": "1,3,5", "max": 5}
-  if (texto && typeof texto === "object") {
-    texto = Object.keys(texto).map((k) => k + "=" + texto[k]).join(";");
-  }
-  if (!texto || typeof texto !== "string") return op;
+function horarioValido(h) {
+  return h && h.dia >= 1 && h.dia <= 7 && h.hora >= 0 && h.hora <= 23 && h.min >= 0 && h.min <= 59 &&
+    Array.isArray(h.dias) && h.dias.length > 0 && h.dias.every((d) => d >= 1 && d <= 7);
+}
 
-  for (const parte of texto.split(/[;\n]/)) {
-    const i = parte.indexOf("=");
-    if (i < 0) continue;
-    const clave = normalizar(parte.slice(0, i));
-    const valor = parte.slice(i + 1).trim();
-
-    if (clave === "dias") {
-      const dias = leerDias(valor);
-      if (dias.length) op.dias = dias;
-    } else if (clave === "max") {
-      const n = parseInt(valor, 10);
-      if (n > 0) op.max = n;
-    } else if (clave === "cals" || clave === "calendarios") {
-      op.cals = valor.split(",").map((s) => s.trim()).filter(Boolean);
-    } else if (clave === "y") {
-      const n = parseFloat(valor);
-      if (n >= 0 && n <= 90) op.y = n;
-    } else if (clave === "alto") {
-      const n = parseFloat(valor);
-      if (n >= 10 && n <= 95) op.alto = n;
-    } else if (clave === "debug") {
-      op.debug = /^(1|si|sí|true)$/i.test(valor);
+function cargarAjustes() {
+  const aj = JSON.parse(JSON.stringify(AJUSTES_INICIALES));
+  try {
+    const fm = FileManager.local();
+    if (fm.fileExists(rutaLocal(ARCHIVO_AJUSTES))) {
+      Object.assign(aj, JSON.parse(fm.readString(rutaLocal(ARCHIVO_AJUSTES))));
     }
+  } catch (e) {
+    console.error("Ajustes dañados, uso los iniciales: " + e);
   }
-  return op;
+  aj.horarios = (aj.horarios || []).filter(horarioValido);
+  if (!aj.horarios.length) aj.horarios = JSON.parse(JSON.stringify(AJUSTES_INICIALES.horarios));
+  return aj;
+}
+
+function guardarAjustes(aj) {
+  FileManager.local().writeString(rutaLocal(ARCHIVO_AJUSTES), JSON.stringify(aj, null, 2));
 }
 
 // ---------------------------------------------------------------
@@ -142,49 +112,94 @@ function diaIso(fecha) {
   return fecha.getDay() === 0 ? 7 : fecha.getDay();
 }
 
-// Fechas a mostrar. Un día que ya pasó esta semana se toma de la semana siguiente.
-function fechasAMostrar(dias, hoy) {
-  const lunes = sumarDias(hoy, 1 - diaIso(hoy));
-  return dias
-    .map((n) => {
-      const d = sumarDias(lunes, n - 1);
-      return d < hoy ? sumarDias(d, 7) : d;
-    })
-    .sort((a, b) => a - b);
-}
-
 function hhmm(fecha) {
   return String(fecha.getHours()).padStart(2, "0") + ":" + String(fecha.getMinutes()).padStart(2, "0");
 }
 
 // ---------------------------------------------------------------
+// ---------------------------------------------------------------
+// Horarios: qué días se muestran según el momento
+// ---------------------------------------------------------------
+
+// Último momento (≤ ahora) en que empezó un horario.
+function ultimoInicio(h, ahora) {
+  const d = inicioDelDia(ahora);
+  d.setDate(d.getDate() - ((diaIso(d) - h.dia + 7) % 7));
+  d.setHours(h.hora, h.min, 0, 0);
+  if (d > ahora) d.setDate(d.getDate() - 7);
+  return d;
+}
+
+// El horario que rige ahora es el que empezó más recientemente. Sus días se cuentan desde
+// el día en que empezó: "desde domingo 20:00 → lun a jue" muestra el lunes a jueves siguientes,
+// y los sigue mostrando hasta que empiece otro horario.
+function vistaActual(horarios, ahora) {
+  let mejor = null;
+  horarios.forEach((h, i) => {
+    const inicio = ultimoInicio(h, ahora);
+    if (!mejor || inicio > mejor.inicio) mejor = { h, i, inicio };
+  });
+  const ancla = inicioDelDia(mejor.inicio);
+  const fechas = Array.from(new Set(mejor.h.dias))
+    .map((n) => sumarDias(ancla, (n - diaIso(ancla) + 7) % 7))
+    .sort((a, b) => a - b);
+  return { fechas, indice: mejor.i };
+}
+
+function textoHora(h) {
+  return String(h.hora).padStart(2, "0") + ":" + String(h.min).padStart(2, "0");
+}
+
+function textoInicio(h) {
+  return "Desde " + DIAS_NOMBRE[h.dia % 7] + " " + textoHora(h);
+}
+
+// "lun a jue" si son seguidos; si no, "lun, mié, vie".
+function textoDias(dias) {
+  const d = Array.from(new Set(dias)).sort((a, b) => a - b);
+  const seguidos = d.length >= 3 && d.every((x, i) => i === 0 || x === d[i - 1] + 1);
+  if (seguidos) return DIAS_ABR[d[0] % 7] + " a " + DIAS_ABR[d[d.length - 1] % 7];
+  return d.map((x) => DIAS_ABR[x % 7]).join(", ");
+}
+
+function textoFechas(fechas) {
+  return fechas.map((f) => DIAS_ABR[f.getDay()] + " " + f.getDate()).join(", ");
+}
+
 // Eventos
 // ---------------------------------------------------------------
 
-async function cargarEventos(desde, hasta, op) {
-  if (op.debug) return filtrarEjemplo(eventosDeEjemplo(desde, hasta), op.cals);
+async function cargarEventos(desde, hasta, aj) {
+  const elegidos = aj.calendarios && aj.calendarios.length ? aj.calendarios : null;
+
+  if (aj.ejemplo || DEBUG) {
+    let eventos = eventosDeEjemplo(desde, hasta);
+    if (!elegidos) return { eventos, faltantes: [] };
+    const titulos = elegidos.map((c) => normalizar(c.titulo));
+    const existentes = eventos.map((e) => normalizar(e.calendar.title));
+    return {
+      eventos: eventos.filter((e) => titulos.includes(normalizar(e.calendar.title))),
+      faltantes: elegidos.filter((c) => !existentes.includes(normalizar(c.titulo))).map((c) => c.titulo),
+    };
+  }
 
   let calendarios = await Calendar.forEvents();
   let faltantes = [];
-  if (op.cals.length) {
-    const buscados = op.cals.map(normalizar);
-    faltantes = op.cals.filter((n) => !calendarios.some((c) => normalizar(c.title) === normalizar(n)));
-    calendarios = calendarios.filter((c) => buscados.includes(normalizar(c.title)));
+  if (elegidos) {
+    // Se busca por identificador; si cambió (por ejemplo, al volver a agregar la cuenta), por nombre.
+    const seleccion = [];
+    for (const c of elegidos) {
+      const encontrado = calendarios.find((k) => k.identifier === c.id) ||
+        calendarios.find((k) => normalizar(k.title) === normalizar(c.titulo));
+      if (encontrado) seleccion.push(encontrado);
+      else faltantes.push(c.titulo);
+    }
+    calendarios = seleccion;
   }
   if (!calendarios.length) return { eventos: [], faltantes };
 
   const eventos = await CalendarEvent.between(desde, hasta, calendarios);
   return { eventos, faltantes };
-}
-
-function filtrarEjemplo(eventos, cals) {
-  if (!cals.length) return { eventos, faltantes: [] };
-  const buscados = cals.map(normalizar);
-  const nombres = Array.from(new Set(eventos.map((e) => normalizar(e.calendar.title))));
-  return {
-    eventos: eventos.filter((e) => buscados.includes(normalizar(e.calendar.title))),
-    faltantes: cals.filter((n) => !nombres.includes(normalizar(n))),
-  };
 }
 
 // Eventos que tocan un día, listos para dibujar y en orden cronológico.
@@ -348,7 +363,7 @@ function tamPantalla() {
   return { W: Math.round(Math.min(r.width, r.height)), H: Math.round(Math.max(r.width, r.height)), k: Device.screenScale() };
 }
 
-function dibujarFondo(dias, eventos, faltantes, hoy, op, foto) {
+function dibujarFondo(dias, eventos, faltantes, hoy, aj, foto) {
   const { W, H, k } = tamPantalla();
   const ctx = new DrawContext();
   ctx.size = new Size(W, H);
@@ -374,12 +389,12 @@ function dibujarFondo(dias, eventos, faltantes, hoy, op, foto) {
   };
 
   // Fondo: color y, si hay, la foto elegida (un poco oscurecida para leer mejor).
-  ctx.setFillColor(new Color(CONFIG.colorFondo));
+  ctx.setFillColor(new Color(aj.colorFondo));
   ctx.fillRect(new Rect(0, 0, W, H));
   if (foto) {
     ctx.drawImageInRect(foto, rellenar(foto.size, W, H));
-    if (CONFIG.oscurecer > 0) {
-      ctx.setFillColor(new Color("#000000", CONFIG.oscurecer));
+    if (aj.oscurecer > 0) {
+      ctx.setFillColor(new Color("#000000", aj.oscurecer));
       ctx.fillRect(new Rect(0, 0, W, H));
     }
   }
@@ -393,11 +408,11 @@ function dibujarFondo(dias, eventos, faltantes, hoy, op, foto) {
   const panelW = Wp - 2 * margen;
   const anchoCol = (panelW - 2 * pad - sepCol * (n - 1)) / n;
   const t = tipografia(anchoCol, n);
-  const altoMax = (Hp * op.alto) / 100 - 2 * pad;
+  const altoMax = (Hp * aj.alto) / 100 - 2 * pad;
 
-  const columnas = dias.map((d) => maquetarColumna(eventosDelDia(eventos, d), anchoCol, altoMax, op.max, t));
+  const columnas = dias.map((d) => maquetarColumna(eventosDelDia(eventos, d), anchoCol, altoMax, aj.max, t));
   const altoContenido = Math.max(t.altoEnc, ...columnas.map((c) => c.alto));
-  const panelY = (Hp * op.y) / 100;
+  const panelY = (Hp * aj.y) / 100;
   caja(R(margen, panelY, panelW, altoContenido + 2 * pad), 24, new Color(foto ? "#000000" : "#FFFFFF", foto ? 0.35 : 0.06));
 
   dias.forEach((dia, i) => {
@@ -417,7 +432,7 @@ function dibujarFondo(dias, eventos, faltantes, hoy, op, foto) {
     for (const b of col.bloques) {
       const ev = b.ev;
       const yb = y0 + b.y;
-      caja(R(x, yb, anchoCol, b.h), 8, new Color(ev.color.hex, 0.5));
+      caja(R(x, yb, anchoCol, b.h), 8, new Color(aj.coloresCalendario ? ev.color.hex : aj.color, 0.5));
       const hora = cortar(t.compacto ? ev.horaInicio : ev.hora, anchoTxt, t.hora, true);
       texto(hora, R(x + t.bpad, yb + t.bpad, anchoTxt, t.hora * 1.45), t.hora, 600, ev.todoElDia ? GRIS : BLANCO, false);
       b.lineas.forEach((linea, j) => {
@@ -441,14 +456,9 @@ function dibujarFondo(dias, eventos, faltantes, hoy, op, foto) {
 // Foto de fondo (opcional)
 // ---------------------------------------------------------------
 
-function rutaFoto() {
-  const fm = FileManager.local();
-  return fm.joinPath(fm.documentsDirectory(), ARCHIVO_FOTO);
-}
-
 function cargarFoto() {
   const fm = FileManager.local();
-  return fm.fileExists(rutaFoto()) ? fm.readImage(rutaFoto()) : null;
+  return fm.fileExists(rutaLocal(ARCHIVO_FOTO)) ? fm.readImage(rutaLocal(ARCHIVO_FOTO)) : null;
 }
 
 // Guarda la foto ya recortada al tamaño de la pantalla: así el atajo usa menos memoria.
@@ -460,7 +470,7 @@ async function elegirFoto() {
   ctx.opaque = true;
   ctx.respectScreenScale = false;
   ctx.drawImageInRect(original, rellenar(original.size, W, H));
-  FileManager.local().write(rutaFoto(), Data.fromJPEG(ctx.getImage()));
+  FileManager.local().write(rutaLocal(ARCHIVO_FOTO), Data.fromJPEG(ctx.getImage()));
 }
 
 // ---------------------------------------------------------------
@@ -520,11 +530,11 @@ function eventosDeEjemplo(desde, hasta) {
 // Principal
 // ---------------------------------------------------------------
 
-async function generar(op) {
-  const hoy = inicioDelDia(new Date());
-  const dias = fechasAMostrar(op.dias, hoy);
-  const { eventos, faltantes } = await cargarEventos(dias[0], sumarDias(dias[dias.length - 1], 1), op);
-  return dibujarFondo(dias, eventos, faltantes, hoy, op, cargarFoto());
+async function generar(aj) {
+  const ahora = new Date();
+  const { fechas } = vistaActual(aj.horarios, ahora);
+  const { eventos, faltantes } = await cargarEventos(fechas[0], sumarDias(fechas[fechas.length - 1], 1), aj);
+  return dibujarFondo(fechas, eventos, faltantes, inicioDelDia(ahora), aj, cargarFoto());
 }
 
 // Para el atajo: la imagen en base64 (el atajo la decodifica y la pone de fondo).
@@ -539,27 +549,274 @@ function entregar(img) {
   Script.setShortcutOutput(datos.toBase64String());
 }
 
-async function menu(op) {
-  const hayFoto = FileManager.local().fileExists(rutaFoto());
+// ---------------------------------------------------------------
+// Menú (UITable) para configurarlo todo sin escribir texto
+// ---------------------------------------------------------------
+
+function filaEncabezado(tabla, texto) {
+  const r = new UITableRow();
+  r.isHeader = true;
+  r.height = 46;
+  const c = r.addText(texto.toUpperCase());
+  c.titleFont = Font.semiboldSystemFont(13);
+  c.titleColor = Color.gray();
+  tabla.addRow(r);
+}
+
+function filaNota(tabla, texto, alto) {
+  const r = new UITableRow();
+  r.height = alto || 44;
+  const c = r.addText(texto);
+  c.titleFont = Font.systemFont(13);
+  c.titleColor = Color.gray();
+  tabla.addRow(r);
+}
+
+// Fila que se puede tocar. "accion" puede ser async; al terminar se guarda y se redibuja el menú.
+function filaAccion(tabla, titulo, detalle, accion, opciones) {
+  const o = opciones || {};
+  const r = new UITableRow();
+  r.height = o.alto || (detalle ? 60 : 48);
+  r.dismissOnSelect = false;
+  const c = r.addText(titulo, detalle || null);
+  c.widthWeight = 80;
+  c.titleFont = o.negrita ? Font.semiboldSystemFont(16) : Font.systemFont(16);
+  if (o.color) c.titleColor = o.color;
+  c.subtitleFont = Font.systemFont(13);
+  c.subtitleColor = Color.gray();
+  const marca = r.addText(o.marca || (accion ? "›" : ""));
+  marca.widthWeight = 20;
+  marca.rightAligned();
+  marca.titleColor = o.marcaColor || Color.gray();
+  if (accion) r.onSelect = () => o.ejecutar(accion);
+  tabla.addRow(r);
+}
+
+async function elegirDeLista(titulo, mensaje, opciones) {
   const a = new Alert();
-  a.title = "Calendario en la pantalla de bloqueo";
-  a.message = "Para cambiar el fondo solo, ejecuta este script desde un atajo con \"Run Script\". Las instrucciones están en el README.";
-  a.addAction("Vista previa");
-  a.addAction(hayFoto ? "Cambiar foto de fondo" : "Elegir foto de fondo");
-  if (hayFoto) a.addDestructiveAction("Quitar foto de fondo");
+  a.title = titulo;
+  if (mensaje) a.message = mensaje;
+  opciones.forEach((o) => a.addAction(o));
   a.addCancelAction("Cancelar");
-  const i = await a.presentSheet();
-  if (i === -1) return;
-  if (i === 1) await elegirFoto();
-  if (i === 2) FileManager.local().remove(rutaFoto());
-  await QuickLook.present(await generar(op), true);
+  return a.presentSheet(); // -1 = cancelar
+}
+
+async function avisar(titulo, mensaje) {
+  const a = new Alert();
+  a.title = titulo;
+  a.message = mensaje;
+  a.addAction("OK");
+  await a.present();
+}
+
+async function elegirDiaSemana(titulo, actual) {
+  const orden = [1, 2, 3, 4, 5, 6, 7];
+  const i = await elegirDeLista(titulo, null, orden.map((d) => DIAS_NOMBRE[d % 7] + (d === actual ? "  ✓" : "")));
+  return i < 0 ? null : orden[i];
+}
+
+async function elegirHora(h) {
+  const dp = new DatePicker();
+  const d = new Date();
+  d.setHours(h.hora, h.min, 0, 0);
+  dp.initialDate = d;
+  dp.minuteInterval = 5;
+  try {
+    const r = await dp.pickTime();
+    return { hora: r.getHours(), min: r.getMinutes() };
+  } catch (e) {
+    return null; // cancelado
+  }
+}
+
+// Tabla con los 7 días para marcar y desmarcar. Se cierra con "Listo".
+async function elegirDias(actuales) {
+  const sel = new Set(actuales);
+  const t = new UITable();
+  t.showSeparators = true;
+  const pintar = () => {
+    t.removeAllRows();
+    filaEncabezado(t, "Días que se muestran");
+    filaNota(t, "Toca para marcar o desmarcar. Cierra con «Listo» arriba.");
+    for (const d of [1, 2, 3, 4, 5, 6, 7]) {
+      filaAccion(t, DIAS_NOMBRE[d % 7], null, () => {
+        if (sel.has(d)) sel.delete(d);
+        else sel.add(d);
+      }, {
+        marca: sel.has(d) ? "✓" : "",
+        marcaColor: Color.blue(),
+        ejecutar: (f) => { f(); pintar(); t.reload(); },
+      });
+    }
+  };
+  pintar();
+  await t.present(false);
+  return sel.size ? Array.from(sel).sort((a, b) => a - b) : actuales;
+}
+
+async function editarHorario(aj, i) {
+  const h = aj.horarios[i];
+  const opciones = ["Cambiar días que se muestran", "Cambiar día de inicio", "Cambiar hora de inicio"];
+  if (aj.horarios.length > 1) opciones.push("Eliminar este horario");
+  const r = await elegirDeLista(textoInicio(h), "Muestra " + textoDias(h.dias) + " hasta que empiece otro horario.", opciones);
+  if (r === 0) h.dias = await elegirDias(h.dias);
+  if (r === 1) h.dia = (await elegirDiaSemana("Día en que empieza", h.dia)) || h.dia;
+  if (r === 2) Object.assign(h, (await elegirHora(h)) || {});
+  if (r === 3) aj.horarios.splice(i, 1);
+  ordenarHorarios(aj);
+}
+
+async function agregarHorario(aj) {
+  const dia = await elegirDiaSemana("¿Qué día empieza el nuevo horario?", null);
+  if (!dia) return;
+  const h = { dia, hora: 20, min: 0, dias: [] };
+  Object.assign(h, (await elegirHora(h)) || {});
+  h.dias = await elegirDias([]);
+  if (!h.dias.length) return avisar("Horario no agregado", "Marca al menos un día para mostrar.");
+  aj.horarios.push(h);
+  ordenarHorarios(aj);
+}
+
+function ordenarHorarios(aj) {
+  aj.horarios.sort((a, b) => a.dia - b.dia || a.hora - b.hora || a.min - b.min);
+}
+
+async function elegirCalendarios(aj) {
+  const r = await elegirDeLista("Calendarios", "Elige cuáles aparecen en el fondo.", ["Elegir calendarios…", "Mostrar todos"]);
+  if (r === 0) {
+    const cals = await Calendar.presentPicker(true);
+    if (cals && cals.length) aj.calendarios = cals.map((c) => ({ id: c.identifier, titulo: c.title }));
+  }
+  if (r === 1) aj.calendarios = null;
+}
+
+async function elegirColores(aj) {
+  const opciones = ["Usar el color de cada calendario"].concat(PALETA.map((p) => "Todos en " + p[0].toLowerCase()));
+  const r = await elegirDeLista("Color de los eventos", null, opciones);
+  if (r === 0) aj.coloresCalendario = true;
+  if (r > 0) {
+    aj.coloresCalendario = false;
+    aj.color = PALETA[r - 1][1];
+  }
+}
+
+function nombreColor(hex) {
+  const p = PALETA.find((x) => x[1].toLowerCase() === String(hex).toLowerCase());
+  return p ? p[0] : hex;
+}
+
+async function elegirNumero(titulo, valores, sufijo) {
+  const i = await elegirDeLista(titulo, null, valores.map((v) => v + sufijo));
+  return i < 0 ? null : valores[i];
+}
+
+async function elegirFondo(aj) {
+  const hayFoto = FileManager.local().fileExists(rutaLocal(ARCHIVO_FOTO));
+  const r = await elegirDeLista("Fondo", null, [hayFoto ? "Cambiar foto" : "Elegir foto"].concat(hayFoto ? ["Quitar foto (fondo oscuro)"] : []));
+  if (r === 0) await elegirFoto();
+  if (r === 1) FileManager.local().remove(rutaLocal(ARCHIVO_FOTO));
+}
+
+// Horas en que conviene crear automatizaciones en Atajos: el inicio de cada horario y medianoche.
+function automatizaciones(aj) {
+  const lista = [];
+  const vistos = new Set();
+  for (const h of aj.horarios) {
+    const clave = h.dia + "-" + textoHora(h);
+    if (vistos.has(clave)) continue;
+    vistos.add(clave);
+    lista.push({ titulo: DIAS_NOMBRE[h.dia % 7] + " " + textoHora(h), detalle: "Semanal: empieza un horario", h });
+  }
+  lista.push({ titulo: "Todos los días 00:05", detalle: "Para que cambie el día resaltado" });
+  lista.push({ titulo: "Al cerrar la app Calendario", detalle: "Para ver de inmediato los eventos que cambies" });
+  return lista;
+}
+
+function pasosAutomatizacion(a) {
+  if (a.h) {
+    return "En Atajos → Automatización → + → Hora del día: elige " + textoHora(a.h) + ", Semanalmente y marca solo " +
+      DIAS_NOMBRE[a.h.dia % 7] + ". Luego «Ejecutar inmediatamente» y el atajo «Fondo calendario».";
+  }
+  if (a.titulo.indexOf("00:05") >= 0) {
+    return "En Atajos → Automatización → + → Hora del día: 00:05, Diariamente. Luego «Ejecutar inmediatamente» y el atajo «Fondo calendario».";
+  }
+  return "En Atajos → Automatización → + → App: elige Calendario y marca «Se cierra». Luego «Ejecutar inmediatamente» y el atajo «Fondo calendario».";
+}
+
+async function menu() {
+  const aj = cargarAjustes();
+  const tabla = new UITable();
+  tabla.showSeparators = true;
+
+  const pintar = () => {
+    tabla.removeAllRows();
+    const ahora = new Date();
+    const vista = vistaActual(aj.horarios, ahora);
+    // Cada acción guarda los ajustes y redibuja el menú al terminar.
+    const ejecutar = async (accion) => {
+      try {
+        await accion();
+      } catch (e) {
+        console.error(e);
+        await avisar("Algo falló", String(e && e.message ? e.message : e));
+      }
+      guardarAjustes(aj);
+      pintar();
+      tabla.reload();
+    };
+    const fila = (titulo, detalle, accion, o) => filaAccion(tabla, titulo, detalle, accion, Object.assign({ ejecutar }, o || {}));
+
+    const r = new UITableRow();
+    r.height = 80;
+    const c = r.addText("Calendario en la pantalla de bloqueo", "Ahora se muestra: " + textoFechas(vista.fechas));
+    c.titleFont = Font.boldSystemFont(20);
+    c.subtitleFont = Font.systemFont(14);
+    c.subtitleColor = Color.gray();
+    tabla.addRow(r);
+
+    fila("Ver vista previa", null, async () => QuickLook.present(await generar(aj), true), { color: Color.blue(), negrita: true });
+
+    filaEncabezado(tabla, "Qué días se muestran");
+    filaNota(tabla, "Cada horario empieza un día a una hora y dura hasta que empieza el siguiente.", 52);
+    aj.horarios.forEach((h, i) => {
+      fila(textoInicio(h), "Muestra " + textoDias(h.dias) + (i === vista.indice ? "  ·  rige ahora" : ""),
+        () => editarHorario(aj, i));
+    });
+    fila("+ Agregar horario", null, () => agregarHorario(aj), { color: Color.blue() });
+
+    filaEncabezado(tabla, "Calendarios y colores");
+    const cals = aj.calendarios && aj.calendarios.length ? aj.calendarios.map((x) => x.titulo).join(", ") : "Todos";
+    fila("Calendarios", cals, () => elegirCalendarios(aj));
+    fila("Color de los eventos", aj.coloresCalendario ? "El de cada calendario" : "Todos en " + nombreColor(aj.color).toLowerCase(),
+      () => elegirColores(aj));
+
+    filaEncabezado(tabla, "Apariencia");
+    fila("Máximo de eventos por día", String(aj.max), async () => {
+      aj.max = (await elegirNumero("Máximo de eventos por día", [2, 3, 4, 5, 6, 7, 8, 10], "")) || aj.max;
+    });
+    fila("Posición", aj.y + " % desde arriba (súbelo si tapa la hora)", async () => {
+      aj.y = (await elegirNumero("¿Dónde empieza el calendario?", [28, 32, 36, 40, 44, 48], " % desde arriba")) || aj.y;
+    });
+    fila("Fondo", FileManager.local().fileExists(rutaLocal(ARCHIVO_FOTO)) ? "Foto elegida" : "Color oscuro", () => elegirFondo(aj));
+
+    filaEncabezado(tabla, "Actualización automática");
+    filaNota(tabla, "El fondo cambia cuando corre el atajo. Crea en Atajos una automatización para cada una:", 52);
+    for (const a of automatizaciones(aj)) fila(a.titulo, a.detalle, () => avisar(a.titulo, pasosAutomatizacion(a)));
+
+    filaEncabezado(tabla, "Pruebas");
+    fila("Eventos de ejemplo", aj.ejemplo ? "Activados: el fondo no usa tu calendario" : "Desactivados", () => {
+      aj.ejemplo = !aj.ejemplo;
+    }, { marca: aj.ejemplo ? "Sí" : "No" });
+  };
+
+  pintar();
+  await tabla.present(false);
 }
 
 async function main() {
-  const op = leerParametros(args.shortcutParameter || args.widgetParameter);
   const enApp = config.runsInApp && !config.runsWithSiri;
-  if (enApp) await menu(op);
-  else entregar(await generar(op)); // un error aquí detiene el atajo y no cambia el fondo
+  if (enApp) await menu();
+  else entregar(await generar(cargarAjustes())); // un error aquí detiene el atajo y no cambia el fondo
   Script.complete();
 }
 

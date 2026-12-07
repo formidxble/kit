@@ -39,7 +39,7 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
 
 ## `widget/` — calendario en la pantalla de bloqueo
 
-- No es un widget de pantalla de inicio: el script lee el calendario, dibuja la semana con `DrawContext` sobre una imagen del tamaño de la pantalla y la entrega en base64 (`Script.setShortcutOutput`). Un atajo la decodifica y la pone de fondo de la pantalla de bloqueo; una automatización lo repite.
+- No es un widget de pantalla de inicio. Se configura con un menú (`UITable`) al abrirlo en Scriptable: horarios (desde qué día y hora rige cada uno y qué días muestra), calendarios, colores y apariencia; los ajustes van en `calendario-semanal-ajustes.json` (almacenamiento local). Al correr desde el atajo, el script lee el calendario, dibuja la semana con `DrawContext` sobre una imagen del tamaño de la pantalla y la entrega en base64 (`Script.setShortcutOutput`). Un atajo la decodifica y la pone de fondo de la pantalla de bloqueo; una automatización lo repite.
 
 - El script se desarrolla en el repo privado `formidxble/calendar-widget` (`CalendarioSemanal.js`, con su README). `widget/CalendarioSemanal.js` es una copia: al cambiar el script, cópialo aquí y sube la versión de `CACHE`.
 - La copia publicada es pública en `https://formidxble.github.io/kit/widget/CalendarioSemanal.js`; la página la carga para el botón "Copiar código".
