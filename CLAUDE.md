@@ -93,6 +93,8 @@ Abre `vidas/index.html` con Playwright (viewport 390×780, `has_touch=True`). Pr
 - **Volumen exterior fijo**: cada mueble parte de ancho × alto × profundidad (mm). Estructura, zócalo, fondo, repisas, divisiones y frentes se descuentan hacia dentro; ninguna pieza sale de `[0,W]×[0,D]×[0,H]`.
 - **Árbol de espacios**: el interior es un nodo que se divide en hijos con repisas (`split: 'h'`, hijos de arriba hacia abajo) o divisiones (`split: 'v'`, de izquierda a derecha). `size: null` es automático. `sepVirtual: true` divide sin pieza (cajoneras).
 - **Frentes** en cualquier nodo: puerta (1 o 2 hojas, bisagra) o cajón (solo en hojas del árbol, con caja y corredera). Sobrepuestos (`fronts: 'overlay'`, la caja retrocede el espesor del frente) o embutidos.
+- **Combinar en columna** (`stackFor`, `addModule` en `model.js`): suma barra, cajonera o espacio arriba o abajo de lo que ya tiene un nodo; si el nodo no es una columna de repisas, su contenido pasa a un hijo y la puerta queda en el nodo.
+- **Cajones interiores**: un cajón con una puerta en un antepasado (`covered`) lleva el frente dentro del vano, detrás de la puerta, aunque los frentes sean sobrepuestos.
 - **Vista isométrica** en canvas: 4 ángulos (`VIEWS`), frentes cerrados/transparentes/ocultos, cotas, y "todos" para ver los muebles lado a lado.
 - **Tiradores azules** (`handles` de `buildMueble`, solo en vistas de frente): mueven repisas, divisiones, la junta entre cajones y la barra (`n.rodZ`, distancia al techo). `prepDrag` / `dragSep` / `dragRod` en `main.js`; tocar un tirador selecciona su pieza. Al agregar algo detrás de una puerta, `reveal()` pone los frentes transparentes.
 - **Medidas que no cuadran**: en divisiones verticales (`split: 'h'`) con todas las medidas fijas, lo que sobra queda como espacio libre arriba (`layout.gap`; con repisas, una repisa extra `sepIndex: -1` lo cierra) y lo que falta se descuenta desde el espacio de arriba. En `split: 'v'` el último absorbe la diferencia.
@@ -109,7 +111,7 @@ El `<script type="module">` está dividido en secciones con comentarios `// ====
 - `iso.js`: clase `Iso`. Ordena las cajas por el eje que las separa (orden topológico) y las pinta de atrás hacia adelante. `pick()` decide entre pieza, espacio o repisa (con zona táctil ampliada).
 - `drive.js`, `ui.js` (helper `h()` para crear DOM, controles), `main.js` (estado `P`, historial para deshacer, paneles y pestañas).
 - Cada cambio pasa por `commit()`: guarda una instantánea para deshacer, guarda en `localStorage` y vuelve a dibujar.
-- `window.__muebles` expone `P`, `iso`, `builds` y `sel` para depurar.
+- `window.__muebles` expone `P`, `iso`, `builds`, `sel` y `select(nid)` para depurar.
 
 ### Cómo probar
 

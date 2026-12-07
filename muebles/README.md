@@ -6,6 +6,8 @@ Diseño de muebles hechos con tableros cortados a medida (melamina, MDF, terciad
 
 - **El volumen exterior manda.** Cada mueble parte de su ancho × alto × profundidad. Laterales, techo, piso, zócalo, fondo, repisas y frentes se descuentan *hacia dentro*: la medida exterior nunca cambia.
 - **El interior se divide en espacios.** Toca un espacio y agrega repisas, divisiones, cajones o una barra de colgar. Cada espacio se puede volver a dividir.
+- **Combinar en columna:** en cualquier espacio puedes sumar arriba o abajo una barra, cajones o un espacio con repisa sin perder lo que ya tiene (por ejemplo: barra arriba, repisas al medio y cajones abajo). *Subir* y *Bajar* reordenan.
+- **Cajones interiores:** los cajones pueden ir detrás de una puerta; su frente queda dentro del mueble.
 - **Mover piezas:** arrastra las manillas azules para mover repisas, divisiones, la unión entre cajones y la barra de colgar. Al tocar una manilla se selecciona esa pieza. También puedes escribir la medida de cada espacio (o la distancia de la barra al techo) o dejarla en automático. Si agregas algo detrás de una puerta, los frentes se vuelven transparentes para que puedas verlo y moverlo.
 - **Lo que sobra queda arriba.** Si todas las alturas son fijas y el mueble crece (o no cuadran), la diferencia queda como espacio libre en la parte de arriba; no se agranda el cajón ni el espacio de abajo. Si no caben, se descuenta desde arriba y la app avisa.
 - **Frentes:** puertas de 1 o 2 hojas (bisagra a la izquierda o derecha) y cajones con su caja y corredera. Sobrepuestos (tapan los cantos y la caja retrocede su espesor) o embutidos (dentro del vano).
