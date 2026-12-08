@@ -25,6 +25,7 @@ widget/         Calendario semanal en la pantalla de bloqueo: script de Scriptab
 presupuesto/    Presupuesto mensual, centrado en el mes actual y su cierre
   index.html    La app completa en un solo archivo (HTML + CSS + JS)
   icon.png      Ícono de anillo con signo $, 180×180
+  README.md     Uso, formato de la planilla y cómo activar Google Sheets
 ```
 
 No hay build, framework ni dependencias: cada app es un `index.html` autocontenido. Un push a `main` publica en 1–2 minutos.
@@ -37,7 +38,7 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
   - iOS lee el estilo de barra y el ícono **solo al agregar la app a la pantalla de inicio**. Si cambian, el usuario tiene que eliminar el ícono y volver a agregarlo.
 - **Sin conexión**: cada página registra `sw.js` (desde una subcarpeta, `../sw.js`). El service worker responde con la copia guardada y la actualiza en segundo plano, así que un cambio se ve en la segunda apertura.
   - Al agregar una app, suma sus archivos a `FILES` en `sw.js`.
-  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v23` → `kit-v24`).
+  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v24` → `kit-v25`).
 - **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su ícono en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
 
 ## `widget/` — calendario en la pantalla de bloqueo
@@ -136,10 +137,12 @@ Abre `muebles/index.html` con Playwright (servido por HTTP o con `page.route`, p
 - **Categorías** con tipo `in` (ingreso), `fijo` o `var`. Estado: `bad` excedida, `warn` variable que va más rápido que el mes, `ok`, `nob` gasto sin presupuesto. Los fijos no usan ritmo: "Pagado" o "Falta".
 - **Agregar** (+): teclado propio, gasto/ingreso, categoría, descripción y fecha. Tocar un movimiento lo edita; tocar una categoría filtra los movimientos.
 - **Plan**: presupuesto del mes por categoría, "Copiar el de <mes anterior>" y el ahorro planeado.
-- **Hoja de cálculo**: en Ajustes, "Copiar movimientos / presupuestos / categorías" copia columnas separadas por tabulación para pegar en Sheets; "Importar movimientos" lee filas Fecha, Descripción, Categoría, Monto (gastos en negativo).
+- **Planilla de Google** (`G`, `sync()`): Ajustes › "Crear planilla nueva en mi Drive" o "Conectar planilla" (enlace). Usa el ID de cliente OAuth de Muebles con el permiso `spreadsheets` (en ese proyecto de Google Cloud debe estar activa Google Sheets API). Pestañas: Movimientos (Fecha, Descripción, Categoría, Monto con gastos negativos, ID), Presupuesto (Mes, Categoría, Monto), Categorías (Categoría, Emoji, Tipo) y Resumen (valores que escribe la app). Cada sincronización lee la planilla, la mezcla con lo cambiado en el teléfono (`chg`, `del`, `chgB`, `chgC`, ver `merge()`) y reescribe las pestañas; filas agregadas a mano sin ID reciben uno. Se sincroniza al abrir, al volver a la app y 2 s después de cada cambio si hay permiso (token de 1 h en `presupuesto.token`); si no, aparece un aviso arriba con "Entrar". La planilla conectada va en `presupuesto.planilla`.
+- **Copiar y pegar**: en Ajustes, "Copiar movimientos / presupuestos / categorías" copia columnas separadas por tabulación; "Importar movimientos" lee filas Fecha, Descripción, Categoría, Monto (gastos en negativo).
+- **"Volver a <mes actual>"** aparece arriba de todo al mirar otro mes.
 - La primera vez muestra datos de ejemplo (`demo: true`) hasta tocar "Empezar en blanco".
 - **Guardado** en `localStorage`, clave `presupuesto.v1`: `cats`, `tx` ({id, f, d, c, m positivo}), `b` ({'AAAA-MM': {cat: monto}}), `cur`, `dec`.
 
 ### Cómo probar
 
-Abre `presupuesto/index.html` con Playwright (390×844, con toque). Revisa el mes actual con los datos de ejemplo, agrega y edita un movimiento, el Plan, un mes pasado (cierre), exportar e importar, y que no haya errores de consola.
+Abre `presupuesto/index.html` con Playwright (390×844, con toque). Revisa el mes actual con los datos de ejemplo, agrega y edita un movimiento, el Plan, un mes pasado (cierre), exportar e importar, y que no haya errores de consola. Para la planilla, simula `accounts.google.com/gsi/client` y `sheets.googleapis.com` con `context.route` (una planilla en memoria) y prueba crear, conectar por enlace, cambios en la app y cambios hechos a mano en la planilla.

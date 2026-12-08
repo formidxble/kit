@@ -30,7 +30,17 @@ input,select,textarea{font:inherit;color:inherit}
 .banner{background:#0a84ff1f;color:var(--acc);border-radius:14px;padding:10px 14px;font-size:14px;margin-bottom:12px;display:flex;gap:10px;align-items:center}
 .banner span{flex:1}
 .banner button{font-weight:600;color:var(--acc);font-size:14px}
-.back{display:block;width:100%;background:var(--card);border-radius:14px;padding:10px;color:var(--acc);font-weight:600;margin-bottom:12px}
+.volver{display:inline-flex;align-items:center;gap:4px;color:var(--acc);font-size:17px;font-weight:500;margin:-4px 0 8px -2px;padding:4px 2px}
+.volver b{font-size:24px;font-weight:400;line-height:1;margin-top:-2px}
+.syncbar{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:10px 14px;font-size:14px;margin-bottom:12px;color:var(--sub)}
+.syncbar span{flex:1}
+.syncbar button{font-weight:600;color:var(--acc);font-size:14px}
+.syncbar.err{color:var(--bad)}
+.gs{background:var(--card);border-radius:14px;padding:12px 14px;font-size:15px}
+.gs a{color:var(--acc);font-weight:600;text-decoration:none;word-break:break-word}
+.gs small{display:block;color:var(--sub);font-size:13px;margin-top:2px}
+.gs .btn{background:var(--fill)}
+.gs input{width:100%;background:var(--fill);border:0;border-radius:8px;padding:9px 10px;font-size:15px;margin-top:8px}
 .hero .lbl{font-size:15px;color:var(--sub);font-weight:500}
 .hero .big{font-size:44px;font-weight:700;letter-spacing:-1px;line-height:1.15;margin:2px 0}
 .hero .big.neg{color:var(--bad)}
@@ -187,7 +197,13 @@ function demo() {
 }
 
 function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.cats) return d; } catch (e) {} return demo(); }
-function save() { localStorage.setItem(KEY, JSON.stringify(D)); }
+function save() { localStorage.setItem(KEY, JSON.stringify(D)); schedule(); }
+// Qué cambió desde la última sincronización (para no pisar lo que se editó en la planilla)
+const setAdd = (k, v) => { D[k] = D[k] || []; if (!D[k].includes(v)) D[k].push(v); };
+const markTx = id => setAdd('chg', id);
+const markDel = id => { D.chg = (D.chg || []).filter(x => x !== id); setAdd('del', id); };
+const markB = (k, c) => setAdd('chgB', k + '|' + c);
+const markC = () => { D.chgC = true; };
 
 let D = load();
 let K = today().slice(0, 7);   // mes que se muestra
@@ -234,7 +250,8 @@ function stats(k) {
 
 function render() {
   const S = stats(K), tk = today().slice(0, 7);
-  let h = `<header class="top">
+  let h = S.cur ? '' : `<button class="volver" data-act="today"><b>‹</b> Volver a ${mes(tk)}</button>`;
+  h += `<header class="top">
     <button class="ic" data-act="prev" aria-label="Mes anterior">‹</button>
     <div class="ttl"><h1>${Mes(K)}</h1><p>${K.slice(0, 4)} · ${S.cur ? `día ${S.day} de ${S.n}` : S.past ? 'cerrado' : 'por empezar'}</p></div>
     <button class="ic" data-act="next" aria-label="Mes siguiente">›</button>
@@ -242,7 +259,7 @@ function render() {
     <button class="ic" data-act="cfg" aria-label="Ajustes">⚙︎</button></header>`;
   h += '<div class="days">' + Array.from({ length: S.n }, (_, i) => `<i class="${i + 1 === S.day && S.cur ? 'hoy' : i < S.day ? 'on' : ''}"></i>`).join('') + '</div>';
   if (D.demo) h += `<div class="banner"><span>Estás viendo datos de ejemplo.</span><button data-act="blank">Empezar en blanco</button></div>`;
-  if (!S.cur) h += `<button class="back" data-act="today">Volver a ${mes(tk)}</button>`;
+  h += syncBar();
 
   // Lo principal: cuánto queda del mes
   if (S.pre) {
@@ -381,6 +398,7 @@ function planSum() {
 // Ajustes: moneda, categorías y datos para la hoja de cálculo
 function cfgSheet() {
   openSheet(`<div class="hd"><h3>Ajustes</h3><button data-act="close">Listo</button></div>
+    <div class="grp">Planilla de Google</div>${gsPanel()}
     <div class="grp">Moneda</div><div class="rows">
       <div class="prow"><span class="t">Símbolo</span><input id="cur" value="${esc(D.cur)}" style="width:70px;text-align:center"></div>
       <div class="prow"><span class="t">Decimales</span><select id="dec"><option value="0">Sin decimales</option><option value="2" ${D.dec ? 'selected' : ''}>2 decimales</option></select></div></div>
@@ -389,7 +407,7 @@ function cfgSheet() {
       <select data-f="t">${Object.entries(TIPOS).map(([v, l]) => `<option value="${v}" ${c.t === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <button class="x" data-delcat="${esc(c.id)}" aria-label="Eliminar">−</button></div>`).join('')}</div>
     <button class="btn" data-act="addcat">Agregar categoría</button>
-    <div class="grp">Hoja de cálculo</div>
+    <div class="grp">Copiar y pegar</div>
     <button class="btn" data-act="exp-tx">Copiar movimientos</button>
     <button class="btn" data-act="exp-b">Copiar presupuestos</button>
     <button class="btn" data-act="exp-c">Copiar categorías</button>
@@ -402,7 +420,7 @@ function cfgSheet() {
   $('#dec').onchange = e => { D.dec = +e.target.value; save(); };
   $('#cats').oninput = $('#cats').onchange = e => {
     const r = e.target.closest('[data-cid]'), f = e.target.dataset.f; if (!r || !f) return;
-    const c = D.cats.find(c => c.id === r.dataset.cid); c[f] = e.target.value; save();
+    const c = D.cats.find(c => c.id === r.dataset.cid); c[f] = e.target.value; markC(); save();
   };
 }
 
@@ -423,11 +441,249 @@ function importRows(text) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) continue;   // también salta el encabezado
     const neg = /^\s*[-−(]/.test(m), v = parseNum(m); if (!v) continue;
     let c = D.cats.find(c => c.n.toLowerCase() === cn.toLowerCase());
-    if (!c) { c = { id: uid(), n: cn || 'Otros', e: '❔', t: neg ? 'var' : 'in' }; D.cats.push(c); }
+    if (!c) { c = { id: uid(), n: cn || 'Otros', e: '❔', t: neg ? 'var' : 'in' }; D.cats.push(c); markC(); }
     const x = { id: uid(), f, d, c: c.id, m: v }, key = [f, d, c.id, v].join('|');
-    if (seen.has(key)) continue; seen.add(key); D.tx.push(x); n++;
+    if (seen.has(key)) continue; seen.add(key); D.tx.push(x); markTx(x.id); n++;
   }
   return n;
+}
+
+// ---------- Planilla de Google (Sheets) ----------
+// La planilla es la base de datos: pestañas Movimientos, Presupuesto, Categorías y Resumen.
+// Se entra con la cuenta de Google (mismo ID de cliente OAuth que Muebles; hay que activar
+// "Google Sheets API" en ese proyecto de Google Cloud). Al sincronizar se lee la planilla,
+// se mezcla con lo cambiado en el teléfono (chg, del, chgB, chgC) y se escribe de vuelta.
+const CLIENT_ID = '844998584122-k7sdoh1s2i3s6nna7i5jrd2q6pn8mh6b.apps.googleusercontent.com';
+const GSCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+const SAPI = 'https://sheets.googleapis.com/v4/spreadsheets';
+const TABS = { tx: 'Movimientos', b: 'Presupuesto', c: 'Categorías', r: 'Resumen' };
+const HEAD = { tx: ['Fecha', 'Descripción', 'Categoría', 'Monto', 'ID'], b: ['Mes', 'Categoría', 'Monto'], c: ['Categoría', 'Emoji', 'Tipo'] };
+const K_GS = 'presupuesto.planilla', K_TOK = 'presupuesto.token';
+
+const G = {
+  get id() { return JSON.parse(localStorage.getItem(K_GS) || '{}').id || ''; },
+  get info() { return JSON.parse(localStorage.getItem(K_GS) || '{}'); },
+  set(o) { localStorage.setItem(K_GS, JSON.stringify({ ...this.info, ...o })); },
+  off() { localStorage.removeItem(K_GS); localStorage.removeItem(K_TOK); SY.st = 'off'; },
+  get token() { const t = JSON.parse(localStorage.getItem(K_TOK) || 'null'); return t && Date.now() < t.exp - 60e3 ? t.tk : null; },
+  gis: null,
+  // La librería se carga antes: el permiso de Google tiene que abrirse directo desde el toque.
+  preload() {
+    if (window.google?.accounts?.oauth2) return Promise.resolve();
+    return this.gis ||= new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = res;
+      s.onerror = () => { this.gis = null; rej(new Error('No se pudo cargar Google (¿sin conexión?)')); };
+      document.head.append(s);
+    });
+  },
+  auth() {
+    if (this.token) return Promise.resolve(this.token);
+    const req = () => new Promise((res, rej) => {
+      google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID, scope: GSCOPE,
+        callback: r => {
+          if (r.error) return rej(new Error(r.error_description || r.error));
+          localStorage.setItem(K_TOK, JSON.stringify({ tk: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 }));
+          res(r.access_token);
+        },
+        error_callback: e => rej(new Error(e?.type === 'popup_closed' ? 'Se cerró la ventana de Google' : e?.message || 'No se pudo entrar a Google')),
+      }).requestAccessToken({ prompt: '' });
+    });
+    return window.google?.accounts?.oauth2 ? req() : this.preload().then(req);
+  },
+  async api(path, opts = {}, retry = true) {
+    const tk = await this.auth();
+    const r = await fetch(SAPI + path, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk } });
+    if (r.status === 401 && retry) { localStorage.removeItem(K_TOK); return this.api(path, opts, false); }
+    if (!r.ok) {
+      let m = r.status + ''; try { m = (await r.json()).error?.message || m; } catch (e) {}
+      if (/has not been used|is disabled/.test(m)) m = 'Falta activar Google Sheets API en el proyecto de Google Cloud';
+      throw new Error(m);
+    }
+    return r.json();
+  },
+};
+const SY = { st: G.id ? 'pend' : 'off', msg: '', when: 0, timer: 0, busy: null };
+
+function syncBar() {
+  // Solo avisa cuando hace falta un toque: sin permiso, sin conexión o con error.
+  if (!G.id || !(SY.st === 'auth' || SY.st === 'err' || (SY.st === 'pend' && (!G.token || !navigator.onLine)))) return '';
+  const t = { pend: ['Hay cambios sin subir a la planilla', 'Sincronizar'],
+    auth: ['Entra a Google para sincronizar la planilla', 'Entrar'], err: [SY.msg, 'Reintentar'] }[SY.st] || ['', ''];
+  return `<div class="syncbar ${SY.st === 'err' ? 'err' : ''}"><span>${esc(t[0])}</span>${t[1] ? `<button data-act="sync">${t[1]}</button>` : ''}</div>`;
+}
+function setSync(st, msg) {
+  SY.st = st; SY.msg = msg || '';
+  if (st === 'ok') SY.when = Date.now();
+  if ($('#ov').hidden) render(); else if ($('#gs')) $('#gs').outerHTML = gsPanel();
+}
+// Después de un cambio, sincroniza a los 2 s si ya hay permiso; si no, queda pendiente.
+function schedule() {
+  if (!G.id) return;
+  clearTimeout(SY.timer);
+  if (SY.st === 'ok') SY.st = 'pend';
+  SY.timer = setTimeout(() => sync(), 2000);
+}
+
+const sheetQ = t => `'${t.replace(/'/g, "''")}'`;
+const cell = v => { v = String(v ?? ''); return /^[=+\-@']/.test(v) ? "'" + v : v; };   // texto que Sheets no debe interpretar
+function serialISO(n) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 864e5); return d.toISOString().slice(0, 10); }
+function toDate(v) {
+  if (typeof v === 'number') return serialISO(v);
+  v = String(v ?? '').trim();
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (m) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+  return '';
+}
+function toMonth(v) {
+  if (typeof v === 'number') return serialISO(v).slice(0, 7);
+  v = String(v ?? '').trim();
+  let m = v.match(/^(\d{4})-(\d{1,2})/); if (m) return `${m[1]}-${pad(m[2])}`;
+  m = v.match(/^(?:\d{1,2}[\/.-])?(\d{1,2})[\/.-](\d{4})$/); if (m) return `${m[2]}-${pad(m[1])}`;
+  return '';
+}
+const toNum = v => typeof v === 'number' ? v : (/^\s*[-−(]/.test(String(v)) ? -1 : 1) * parseNum(v ?? '');
+const tipoDe = v => { v = String(v || '').toLowerCase(); return v.startsWith('ingreso') || v === 'in' ? 'in' : v.includes('fijo') ? 'fijo' : v.includes('variable') || v === 'var' ? 'var' : ''; };
+
+// Mezcla lo leído de la planilla (R) con lo cambiado en el teléfono.
+function merge(R) {
+  const key = n => String(n ?? '').trim().toLowerCase();
+  let cats;
+  if (D.chgC || !R.c.length) cats = D.cats.map(c => ({ ...c }));
+  else cats = R.c.filter(r => key(r[0])).map(r => {
+    const old = D.cats.find(c => key(c.n) === key(r[0]));
+    return { id: old?.id || uid(), n: String(r[0]).trim(), e: String(r[1] || old?.e || '🏷️').trim(), t: tipoDe(r[2]) || old?.t || 'var' };
+  });
+  const catFor = (n, neg, localId) => {
+    let c = cats.find(c => key(c.n) === key(n || 'Otros')) || (localId && cats.find(c => c.id === localId));
+    if (!c) {
+      const l = D.cats.find(c => c.id === localId);
+      c = l ? { ...l } : { id: uid(), n: String(n || 'Otros').trim(), e: '🏷️', t: neg ? 'var' : 'in' };
+      cats.push(c);
+    }
+    return c;
+  };
+  const chg = new Set(D.chg || []), del = new Set(D.del || []), local = new Map(D.tx.map(x => [x.id, x]));
+  const tx = [], seen = new Set(), sig = new Set();
+  for (const r of R.tx) {
+    const f = toDate(r[0]), m = toNum(r[3]); if (!f || !m) continue;
+    let id = String(r[4] ?? '').trim(); if (!id || seen.has(id)) id = uid();
+    if (del.has(id)) continue;
+    seen.add(id);
+    if (chg.has(id) && local.has(id)) { tx.push(local.get(id)); continue; }
+    const c = catFor(r[2], m < 0), x = { id, f, d: String(r[1] ?? '').trim(), c: c.id, m: Math.abs(m) };
+    tx.push(x); sig.add([x.f, x.d, x.c, x.m].join('|'));
+  }
+  for (const id of chg) {
+    const x = local.get(id); if (!x || seen.has(id)) continue;
+    const c = catFor(cat(x.c).n, cat(x.c).t !== 'in', x.c), y = { ...x, c: c.id };
+    if (!sig.has([y.f, y.d, y.c, y.m].join('|'))) tx.push(y);   // no duplicar lo que ya está en la planilla
+  }
+  const b = {};
+  for (const r of R.b) {
+    const k = toMonth(r[0]), v = Math.abs(toNum(r[2])); if (!k || !v) continue;
+    (b[k] = b[k] || {})[catFor(r[1], true).id] = v;
+  }
+  for (const kc of D.chgB || []) {
+    const [k, cid] = kc.split('|'), v = D.b[k]?.[cid], c = D.cats.find(c => c.id === cid);
+    if (!c) continue;
+    const id = catFor(c.n, c.t !== 'in', cid).id;
+    if (v) (b[k] = b[k] || {})[id] = v; else if (b[k]) delete b[k][id];
+  }
+  D.cats = cats; D.tx = tx; D.b = b;
+  D.chg = []; D.del = []; D.chgB = []; D.chgC = false;
+}
+
+function sheetRows() {
+  const tx = [...D.tx].sort((a, b) => a.f.localeCompare(b.f) || a.id.localeCompare(b.id))
+    .map(x => { const c = cat(x.c); return [x.f, cell(x.d), cell(c.n), c.t === 'in' ? x.m : -x.m, "'" + x.id]; });
+  const b = Object.keys(D.b).sort().flatMap(k => D.cats.filter(c => D.b[k][c.id]).map(c => ["'" + k, cell(c.n), D.b[k][c.id]]));
+  const c = D.cats.map(c => [cell(c.n), cell(c.e), TIPOS[c.t]]);
+  // Resumen calculado por la app: el mes más reciente primero
+  const ks = [...new Set([...Object.keys(D.b), ...D.tx.map(x => x.f.slice(0, 7))])].sort().reverse();
+  const r = [['Resumen por mes (lo escribe la app al sincronizar; no lo edites)'], [], ['Mes', 'Categoría', 'Tipo', 'Presupuesto', 'Real', 'Diferencia']];
+  for (const k of ks) {
+    const S = stats(k);
+    for (const x of [...S.inc, ...S.exp].filter(x => x.bu || x.sp)) r.push(["'" + k, cell(x.n), TIPOS[x.t], x.bu, x.sp, x.t === 'in' ? x.sp - x.bu : x.bu - x.sp]);
+    r.push(["'" + k, 'Total ingresos', '', S.ingPlan, S.ing, S.ing - S.ingPlan], ["'" + k, 'Total gastos', '', S.pre, S.gas, S.pre - S.gas],
+      ["'" + k, 'Ahorro', '', S.ingPlan - S.pre, S.ing - S.gas, (S.ing - S.gas) - (S.ingPlan - S.pre)], []);
+  }
+  return { tx, b, c, r };
+}
+
+async function pullPush(id) {
+  const rg = [['tx', 'E'], ['b', 'C'], ['c', 'C']].map(([k, col]) => `${sheetQ(TABS[k])}!A2:${col}`);
+  const got = await G.api(`/${id}/values:batchGet?${rg.map(r => 'ranges=' + encodeURIComponent(r)).join('&')}&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`);
+  const [tx, b, c] = got.valueRanges.map(v => v.values || []);
+  merge({ tx, b, c });
+  const W = sheetRows();
+  await G.api(`/${id}/values:batchClear`, { method: 'POST', body: JSON.stringify({ ranges: Object.values(TABS).map(sheetQ) }) });
+  await G.api(`/${id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: [
+    { range: sheetQ(TABS.tx) + '!A1', values: [HEAD.tx, ...W.tx] },
+    { range: sheetQ(TABS.b) + '!A1', values: [HEAD.b, ...W.b] },
+    { range: sheetQ(TABS.c) + '!A1', values: [HEAD.c, ...W.c] },
+    { range: sheetQ(TABS.r) + '!A1', values: W.r }] }) });
+  localStorage.setItem(KEY, JSON.stringify(D));
+}
+
+// interactive: viene de un toque, así que puede abrir la ventana de Google.
+async function sync(interactive) {
+  const id = G.id; if (!id) return;
+  if (SY.busy) return SY.busy;
+  if (!G.token && !interactive) return setSync('auth');
+  if (!navigator.onLine) return setSync('pend');
+  clearTimeout(SY.timer);
+  SY.busy = (async () => {
+    try {
+      if (interactive) await G.auth();
+      setSync('busy');
+      await pullPush(id);
+      setSync('ok');
+    } catch (e) { setSync(G.token ? 'err' : 'auth', e.message); if (interactive) toast(e.message); }
+    finally { SY.busy = null; }
+  })();
+  return SY.busy;
+}
+
+const gsDate = t => t ? new Date(t).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+function gsPanel() {
+  const i = G.info;
+  if (!i.id) return `<div class="gs" id="gs">Guarda todo en una planilla de tu Google Drive: la puedes ver y editar sin la app, y la app la lee y la actualiza.
+    <button class="btn" data-act="gs-new">Crear planilla nueva en mi Drive</button>
+    <input id="gsurl" placeholder="…o pega el enlace de una planilla"><button class="btn" data-act="gs-link">Conectar planilla</button></div>`;
+  const st = { ok: 'Sincronizada ' + gsDate(SY.when), busy: 'Sincronizando…', pend: 'Cambios sin subir', auth: 'Falta entrar a Google', err: SY.msg }[SY.st] || '';
+  return `<div class="gs" id="gs"><a href="https://docs.google.com/spreadsheets/d/${esc(i.id)}/edit" target="_blank" rel="noopener">${esc(i.title || 'Planilla')} ↗</a><small>${esc(st)}</small>
+    <button class="btn" data-act="sync">Sincronizar ahora</button><button class="btn red" data-act="gs-off">Desconectar</button></div>`;
+}
+
+// Al conectar por primera vez, todo lo del teléfono cuenta como cambio (salvo los datos de ejemplo).
+function adopt() {
+  if (D.demo) { const { cur, dec } = D; D = fresh(); D.cur = cur; D.dec = dec; }
+  D.chg = D.tx.map(x => x.id); D.chgB = Object.keys(D.b).flatMap(k => Object.keys(D.b[k]).map(c => k + '|' + c)); D.chgC = false; D.del = [];
+}
+async function gsCreate() {
+  try {
+    await G.auth();
+    const sheets = Object.values(TABS).map((title, i) => ({ properties: { title, index: i, gridProperties: { frozenRowCount: title === TABS.r ? 3 : 1 } } }));
+    const r = await G.api('', { method: 'POST', body: JSON.stringify({ properties: { title: 'Presupuesto', locale: 'es_CL', timeZone: 'America/Santiago' }, sheets }) });
+    G.set({ id: r.spreadsheetId, title: r.properties.title });
+    adopt(); D.chgC = true;
+    await sync(true); cfgSheet(); toast('Planilla creada');
+  } catch (e) { toast(e.message); }
+}
+async function gsLink(url) {
+  const id = (String(url).match(/\/d\/([\w-]{20,})/) || String(url).trim().match(/^([\w-]{20,})$/) || [])[1];
+  if (!id) return toast('Pega el enlace de la planilla');
+  try {
+    await G.auth();
+    const m = await G.api(`/${id}?fields=properties.title,sheets.properties.title`);
+    const have = m.sheets.map(s => s.properties.title), add = Object.values(TABS).filter(t => !have.includes(t));
+    if (add.length) await G.api(`/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: add.map(title => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })) }) });
+    G.set({ id, title: m.properties.title });
+    adopt();
+    await sync(true); cfgSheet(); toast('Planilla conectada');
+  } catch (e) { toast(e.message); }
 }
 
 // ---------- Toques ----------
@@ -443,12 +699,16 @@ document.addEventListener('click', e => {
   else if (a === 'add') txSheet(null);
   else if (a === 'unf') { F = null; render(); }
   else if (a === 'blank') { if (confirm('¿Borrar los datos de ejemplo y empezar en blanco?')) { D = fresh(); save(); render(); } }
+  else if (a === 'sync') sync(true);
+  else if (a === 'gs-new') gsCreate();
+  else if (a === 'gs-link') gsLink($('#gsurl').value);
+  else if (a === 'gs-off') { if (confirm('¿Desconectar la planilla? Los datos quedan en el teléfono y en la planilla.')) { G.off(); cfgSheet(); } }
   else if (a === 'prep') {
     const nk = addM(K, 1);
-    if (!D.b[nk] && D.b[K]) { D.b[nk] = { ...D.b[K] }; save(); }
+    if (!D.b[nk] && D.b[K]) { D.b[nk] = { ...D.b[K] }; for (const c in D.b[nk]) markB(nk, c); save(); }
     K = nk; F = null; render(); planSheet(K);
   }
-  else if (a === 'copyprev') { D.b[ds.k] = { ...D.b[addM(ds.k, -1)] }; save(); planSheet(ds.k); toast('Copiado'); }
+  else if (a === 'copyprev') { D.b[ds.k] = { ...D.b[addM(ds.k, -1)] }; for (const c of D.cats) markB(ds.k, c.id); save(); planSheet(ds.k); toast('Copiado'); }
   else if (ds.cat) { F = F === ds.cat ? null : ds.cat; render(); if (F) $('#mov').scrollIntoView({ behavior: 'smooth' }); }
   else if (ds.tx) txSheet(D.tx.find(x => x.id === ds.tx));
   else if (ds.tt) { A.t = ds.tt; A.c = null; drawTx(); }
@@ -461,33 +721,34 @@ document.addEventListener('click', e => {
     const x = { id: A.id || uid(), f: A.f, d: A.d.trim(), c: A.c, m: (+A.s) / 10 ** D.dec };
     const i = D.tx.findIndex(y => y.id === x.id);
     if (i >= 0) D.tx[i] = x; else D.tx.push(x);
-    lastCat = A.c; save();
+    lastCat = A.c; markTx(x.id); save();
     if (!x.f.startsWith(K)) K = x.f.slice(0, 7);
     closeSheet(); toast('Guardado');
   }
-  else if (a === 'deltx') { if (confirm('¿Eliminar este movimiento?')) { D.tx = D.tx.filter(x => x.id !== A.id); save(); closeSheet(); } }
-  else if (a === 'addcat') { D.cats.push({ id: uid(), n: 'Nueva', e: '🏷️', t: 'var' }); save(); cfgSheet(); $('#sh').scrollTop = 1e6; }
+  else if (a === 'deltx') { if (confirm('¿Eliminar este movimiento?')) { D.tx = D.tx.filter(x => x.id !== A.id); markDel(A.id); save(); closeSheet(); } }
+  else if (a === 'addcat') { D.cats.push({ id: uid(), n: 'Nueva', e: '🏷️', t: 'var' }); markC(); save(); cfgSheet(); $('#sh').scrollTop = 1e6; }
   else if (ds.delcat) {
     if (D.tx.some(x => x.c === ds.delcat)) return toast('Tiene movimientos; no se puede eliminar');
-    D.cats = D.cats.filter(c => c.id !== ds.delcat); save(); cfgSheet();
+    D.cats = D.cats.filter(c => c.id !== ds.delcat); markC(); save(); cfgSheet();
   }
   else if (a === 'exp-tx') copy(tsv([['Fecha', 'Descripción', 'Categoría', 'Monto'], ...[...D.tx].sort((a, b) => a.f.localeCompare(b.f)).map(x => [x.f, x.d, cat(x.c).n, cat(x.c).t === 'in' ? x.m : -x.m])]), 'Movimientos');
   else if (a === 'exp-b') copy(tsv([['Mes', 'Categoría', 'Monto'], ...Object.keys(D.b).sort().flatMap(k => Object.entries(D.b[k]).filter(([, v]) => v).map(([c, v]) => [k, cat(c).n, v]))]), 'Presupuestos');
   else if (a === 'exp-c') copy(tsv([['Categoría', 'Emoji', 'Tipo'], ...D.cats.map(c => [c.n, c.e, TIPOS[c.t]])]), 'Categorías');
   else if (a === 'import') { const txt = $('#imp').value; if (D.demo && txt.trim()) { const cur = D.cur, dec = D.dec; D = fresh(); D.cur = cur; D.dec = dec; } const n = importRows(txt); save(); toast(n ? `${n} movimientos importados` : 'No encontré filas válidas'); }
-  else if (a === 'wipe') { if (confirm('¿Borrar todos los movimientos, presupuestos y categorías?')) { D = fresh(); save(); closeSheet(); } }
+  else if (a === 'wipe') { if (confirm(G.id ? '¿Borrar los datos de este teléfono? La planilla no se borra: se volverán a cargar al sincronizar.' : '¿Borrar todos los movimientos, presupuestos y categorías?')) { D = fresh(); localStorage.setItem(KEY, JSON.stringify(D)); closeSheet(); sync(); } }
 });
 document.addEventListener('input', e => {
   const id = e.target.dataset.bu; if (!id) return;
   const k = planSheet.k, v = parseNum(e.target.value);
   D.b[k] = D.b[k] || {};
   if (v) D.b[k][id] = v; else delete D.b[k][id];
-  save(); planSum();
+  markB(k, id); save(); planSum();
 });
 document.addEventListener('focusout', e => { if (e.target.dataset.bu) { const v = parseNum(e.target.value); e.target.value = v ? nf().format(v) : ''; } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#ov').hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if ($('#ov').hidden) render(); sync(); } });
 
-save(); render();
+localStorage.setItem(KEY, JSON.stringify(D)); render();
+if (G.id) { G.preload().catch(() => {}); sync(); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 </script>
 </body></html>
