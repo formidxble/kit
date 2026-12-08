@@ -48,5 +48,12 @@ a.app b{font-size:14px;font-weight:500;line-height:1.25;text-align:center}
     <b>Presupuesto</b>
   </a>
 </div>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+<script>
+// Si ya había una versión guardada y se activa una nueva, recarga una vez para mostrarla.
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let done = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
 </body></html>

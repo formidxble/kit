@@ -36,9 +36,9 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
 - **Metaetiquetas de pantalla de inicio**: `apple-mobile-web-app-capable`, `apple-mobile-web-app-title`, `apple-touch-icon` y `apple-mobile-web-app-status-bar-style` = `black`.
   - **No usar `black-translucent`.** Hace que iOS dibuje un degradado oscuro sobre el contenido bajo la hora. Con `black`, la barra de estado es negra sólida y la app empieza debajo.
   - iOS lee el estilo de barra y el ícono **solo al agregar la app a la pantalla de inicio**. Si cambian, el usuario tiene que eliminar el ícono y volver a agregarlo.
-- **Sin conexión**: cada página registra `sw.js` (desde una subcarpeta, `../sw.js`). El service worker responde con la copia guardada y la actualiza en segundo plano, así que un cambio se ve en la segunda apertura.
+- **Sin conexión**: cada página registra `sw.js` (desde una subcarpeta, `../sw.js`). El service worker responde con la copia guardada y la actualiza en segundo plano, así que un cambio se ve en la segunda apertura. Baja los archivos saltándose la caché del navegador (`cache: 'reload'` / `'no-cache'`), porque GitHub Pages la deja 10 minutos. El índice y Presupuesto se recargan solos (`controllerchange`) cuando se activa una versión nueva.
   - Al agregar una app, suma sus archivos a `FILES` en `sw.js`.
-  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v24` → `kit-v25`).
+  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v25` → `kit-v26`).
 - **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su ícono en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
 
 ## `widget/` — calendario en la pantalla de bloqueo

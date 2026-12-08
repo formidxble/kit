@@ -749,6 +749,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { if
 
 localStorage.setItem(KEY, JSON.stringify(D)); render();
 if (G.id) { G.preload().catch(() => {}); sync(); }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
+// Si ya había una versión guardada y se activa una nueva, recarga una vez para mostrarla.
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let done = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
+  navigator.serviceWorker.register('../sw.js').catch(() => {});
+}
 </script>
 </body></html>

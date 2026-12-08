@@ -1,13 +1,14 @@
 // Guarda las apps en el teléfono para que abran sin internet.
 // Muestra la copia guardada al instante y la actualiza en segundo plano.
-const CACHE = 'kit-v24';
+const CACHE = 'kit-v25';
 const FILES = ['./', './index.html', './icon.png', './avatar.jpg', './vidas/', './vidas/index.html', './vidas/icon.png',
   './muebles/', './muebles/index.html', './muebles/icon.png',
   './widget/', './widget/index.html', './widget/icon.png', './widget/CalendarioSemanal.js',
   './presupuesto/', './presupuesto/index.html', './presupuesto/icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' baja los archivos del servidor y no de la caché del navegador (Pages la deja 10 min).
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -20,8 +21,9 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then(r => {
-      if (r.ok && new URL(e.request.url).origin === location.origin) c.put(e.request, r.clone());
+    const same = new URL(e.request.url).origin === location.origin;
+    const net = (same ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request)).then(r => {
+      if (r.ok && same) c.put(e.request, r.clone());
       return r;
     }).catch(() => hit);
     return hit || net;
