@@ -9,8 +9,8 @@
 <title>Kit formidable</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#fff;--fg:#000;--card:#f2f2f7;--card-a:#e4e4ea;--sub:#6e6e73;--tip:#8a8a8e;--ring:#e5e5ea}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--card:#1c1c1f;--card-a:#2a2a2e;--sub:#9a9aa0;--tip:#8a8a90;--ring:#2c2c30}}
+:root{--bg:#fff;--fg:#000;--sub:#6e6e73;--ring:#e5e5ea}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--sub:#9a9aa0;--ring:#2c2c30}}
 body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px)}
 header{display:flex;align-items:center;gap:14px;margin-bottom:24px}
 header .logo{width:56px;height:56px;border-radius:13px;background:#fff;box-shadow:0 0 0 1px var(--ring)}
@@ -18,13 +18,11 @@ header div{flex:1;min-width:0}
 h1{font-size:28px;line-height:1.1}
 header p{font-size:14px;color:var(--sub);margin-top:3px}
 header .yo{width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #f4a6c0}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
-a.app{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:20px;background:var(--card);color:inherit;text-decoration:none}
-a.app:active{background:var(--card-a)}
-a.app img{width:60px;height:60px;border-radius:14px}
-a.app b{font-size:17px}
-a.app span{font-size:13px;color:var(--sub)}
-.tip{margin-top:28px;font-size:13px;line-height:1.5;color:var(--tip)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:22px 12px}
+a.app{display:flex;flex-direction:column;align-items:center;gap:7px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+a.app img{width:64px;height:64px;border-radius:15px;box-shadow:0 0 0 1px var(--ring)}
+a.app:active img{opacity:.6}
+a.app b{font-size:12px;font-weight:500;line-height:1.25;text-align:center}
 </style></head><body>
 <header>
   <img class="logo" src="icon.png" alt="">
@@ -36,19 +34,15 @@ a.app span{font-size:13px;color:var(--sub)}
   <a class="app" href="vidas/">
     <img src="vidas/icon.png" alt="">
     <b>Contador de vidas</b>
-    <span>Magic, 2 a 4 jugadores</span>
   </a>
   <a class="app" href="muebles/">
     <img src="muebles/icon.png" alt="">
     <b>Muebles</b>
-    <span>Diseño con tableros y hojas de corte</span>
   </a>
   <a class="app" href="widget/">
     <img src="widget/icon.png" alt="">
     <b>Calendario semanal</b>
-    <span>En tu pantalla de bloqueo</span>
   </a>
 </div>
-<p class="tip">Para instalar una app: ábrela en Safari y toca Compartir → Agregar a pantalla de inicio. Después de abrirla una vez con internet, funciona sin conexión.</p>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body></html>

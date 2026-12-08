@@ -12,7 +12,7 @@ Mini apps en HTML para usar desde el celular, publicadas con GitHub Pages.
 
 1. Crea una carpeta con un nombre corto, por ejemplo `dados/`.
 2. Pon dentro un `index.html` autocontenido y, si quieres, un `icon.png` de 180×180.
-3. Agrega su tarjeta en el `index.html` de la raíz.
+3. Agrega su ícono en el `index.html` de la raíz.
 
 ## Instalar en el iPhone
 
