@@ -34,7 +34,7 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
   - iOS lee el estilo de barra y el ícono **solo al agregar la app a la pantalla de inicio**. Si cambian, el usuario tiene que eliminar el ícono y volver a agregarlo.
 - **Sin conexión**: cada página registra `sw.js` (desde una subcarpeta, `../sw.js`). El service worker responde con la copia guardada y la actualiza en segundo plano, así que un cambio se ve en la segunda apertura.
   - Al agregar una app, suma sus archivos a `FILES` en `sw.js`.
-  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v21` → `kit-v22`).
+  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v22` → `kit-v23`).
 - **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su ícono en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
 
 ## `widget/` — calendario en la pantalla de bloqueo
