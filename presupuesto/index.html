@@ -450,10 +450,10 @@ function importRows(text) {
 
 // ---------- Planilla de Google (Sheets) ----------
 // La planilla es la base de datos: pestañas Movimientos, Presupuesto, Categorías y Resumen.
-// Se entra con la cuenta de Google (mismo ID de cliente OAuth que Muebles; hay que activar
-// "Google Sheets API" en ese proyecto de Google Cloud). Al sincronizar se lee la planilla,
+// Se entra con la cuenta de Google: ID de cliente OAuth del proyecto formidxble-server de Google Cloud,
+// con "Google Sheets API" activa y la cuenta como usuario de prueba. Al sincronizar se lee la planilla,
 // se mezcla con lo cambiado en el teléfono (chg, del, chgB, chgC) y se escribe de vuelta.
-const CLIENT_ID = '844998584122-k7sdoh1s2i3s6nna7i5jrd2q6pn8mh6b.apps.googleusercontent.com';
+const CLIENT_ID = '462677736976-lao50e520iotiki9drfs27qp5us353vs.apps.googleusercontent.com';   // proyecto formidxble-server
 const GSCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 const SAPI = 'https://sheets.googleapis.com/v4/spreadsheets';
 const TABS = { tx: 'Movimientos', b: 'Presupuesto', c: 'Categorías', r: 'Resumen' };

@@ -22,10 +22,10 @@ La app sincroniza al abrirse, al volver a ella y 2 segundos después de cada cam
 
 ### Activar Google Sheets (una vez)
 
-La app usa el mismo proyecto de Google Cloud que Muebles.
+La app usa el ID de cliente OAuth del proyecto **formidxble-server** de Google Cloud (`CLIENT_ID` en `index.html`).
 
-1. En [console.cloud.google.com](https://console.cloud.google.com), abre el proyecto del ID de cliente de Muebles.
-2. *APIs y servicios › Biblioteca*: busca **Google Sheets API** y toca **Habilitar**.
-3. *Pantalla de consentimiento de OAuth › Usuarios de prueba*: agrega la cuenta de Google donde estará la planilla.
+1. *APIs y servicios › Credenciales*: el ID de cliente es de tipo *Aplicación web*, con `https://formidxble.github.io` en **Orígenes autorizados de JavaScript**.
+2. *APIs y servicios › Biblioteca*: **Google Sheets API** habilitada.
+3. *Público › Usuarios de prueba*: la cuenta de Google donde estará la planilla.
 
 La primera vez, Google pide permiso para "ver, editar, crear y borrar tus hojas de cálculo" y puede avisar que la app no está verificada: toca *Avanzado › Ir a…*. La app solo abre la planilla que conectaste.

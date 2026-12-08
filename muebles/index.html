@@ -1508,12 +1508,14 @@ const fmtmm = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
 // Para activarlo hace falta un "ID de cliente OAuth" de Google Cloud (ver README).
 
 // Si quieres dejarlo fijo para todos, pega aquí tu ID de cliente:
-const DEFAULT_CLIENT_ID = '844998584122-k7sdoh1s2i3s6nna7i5jrd2q6pn8mh6b.apps.googleusercontent.com';
+const DEFAULT_CLIENT_ID = '462677736976-lao50e520iotiki9drfs27qp5us353vs.apps.googleusercontent.com';   // proyecto formidxble-server
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3';
 const UP = 'https://www.googleapis.com/upload/drive/v3';
 const K_ID = 'muebles.drive.clientId', K_FOLDER = 'muebles.drive.folder';
+// El ID de cliente anterior (de otro proyecto) ya no se usa: si quedó guardado, se olvida.
+if (localStorage.getItem(K_ID)?.startsWith('844998584122-')) localStorage.removeItem(K_ID);
 
 let token = null, tokenExp = 0, gisPromise = null, folderCache = null;
 
