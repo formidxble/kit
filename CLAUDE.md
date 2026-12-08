@@ -5,7 +5,7 @@ Kit es una colección de mini apps en HTML para usar desde el iPhone como apps d
 ## Estructura
 
 ```
-index.html      Índice "Kit formidable": encabezado con el cohete, título y avatar, y una tarjeta por app.
+index.html      Índice "Kit formidable": encabezado con el cohete, título y avatar, y una cuadrícula de íconos con su nombre (como la pantalla de inicio).
                 Fondo blanco o negro según el tema del dispositivo (variables CSS + prefers-color-scheme).
                 Ícono: icon.png (cohete, 180×180)
 avatar.jpg      Retrato del dueño (zorro), 240×240, en el encabezado del índice
@@ -22,6 +22,10 @@ widget/         Calendario semanal en la pantalla de bloqueo: script de Scriptab
   index.html    Página de instalación: vista previa, botón "Copiar código", atajo y parámetros
   CalendarioSemanal.js  Copia publicada del script
   icon.png      Ícono de columnas de calendario, 180×180
+presupuesto/    Presupuesto mensual, centrado en el mes actual y su cierre
+  index.html    La app completa en un solo archivo (HTML + CSS + JS)
+  icon.png      Ícono de anillo con signo $, 180×180
+  README.md     Uso, formato de la planilla y cómo activar Google Sheets
 ```
 
 No hay build, framework ni dependencias: cada app es un `index.html` autocontenido. Un push a `main` publica en 1–2 minutos.
@@ -32,10 +36,10 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
 - **Metaetiquetas de pantalla de inicio**: `apple-mobile-web-app-capable`, `apple-mobile-web-app-title`, `apple-touch-icon` y `apple-mobile-web-app-status-bar-style` = `black`.
   - **No usar `black-translucent`.** Hace que iOS dibuje un degradado oscuro sobre el contenido bajo la hora. Con `black`, la barra de estado es negra sólida y la app empieza debajo.
   - iOS lee el estilo de barra y el ícono **solo al agregar la app a la pantalla de inicio**. Si cambian, el usuario tiene que eliminar el ícono y volver a agregarlo.
-- **Sin conexión**: cada página registra `sw.js` (desde una subcarpeta, `../sw.js`). El service worker responde con la copia guardada y la actualiza en segundo plano, así que un cambio se ve en la segunda apertura.
+- **Sin conexión**: cada página registra `sw.js` (desde una subcarpeta, `../sw.js`). El service worker responde con la copia guardada y la actualiza en segundo plano, así que un cambio se ve en la segunda apertura. Baja los archivos saltándose la caché del navegador (`cache: 'reload'` / `'no-cache'`), porque GitHub Pages la deja 10 minutos. El índice y Presupuesto se recargan solos (`controllerchange`) cuando se activa una versión nueva.
   - Al agregar una app, suma sus archivos a `FILES` en `sw.js`.
-  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v9` → `kit-v10`).
-- **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su tarjeta en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
+  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v26` → `kit-v27`).
+- **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su ícono en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
 
 ## `widget/` — calendario en la pantalla de bloqueo
 
@@ -106,7 +110,7 @@ Abre `vidas/index.html` con Playwright (viewport 390×780, `has_touch=True`). Pr
 - **Tiradores azules** (`handles` de `buildMueble`, solo en vistas de frente): mueven repisas, divisiones, la junta entre cajones y la barra (`n.rodZ`, distancia al techo). `prepDrag` / `dragSep` / `dragRod` en `main.js`; tocar un tirador selecciona su pieza. Al agregar algo detrás de una puerta, `reveal()` pone los frentes transparentes.
 - **Medidas que no cuadran**: en divisiones verticales (`split: 'h'`) con todas las medidas fijas, lo que sobra queda como espacio libre arriba (`layout.gap`; con repisas, una repisa extra `sepIndex: -1` lo cierra) y lo que falta se descuenta desde el espacio de arriba. En `split: 'v'` el último absorbe la diferencia.
 - **Materiales** del proyecto (color, espesor, plancha, veta, tapacanto, precio), **cortes** optimizados en guillotina por material, **lista** agrupada con tapacantos, herrajes y costo, CSV e impresión.
-- **Guardado**: `localStorage` (`muebles.p.<id>`, índice `muebles.index`, último `muebles.last`, vista `muebles.view`), archivo `.muebles.json` y Google Drive opcional (`drive.file`, necesita un ID de cliente OAuth; carga `accounts.google.com/gsi/client` solo si está configurado). En Drive guarda en la ruta `kit/muebles` desde Mi unidad (`drive.folder()` recorre y crea las carpetas; la ruta se cambia en `⋯ › Google Drive…`); `moveOld()` mueve una vez lo de la carpeta antigua "Kit Muebles".
+- **Guardado**: `localStorage` (`muebles.p.<id>`, índice `muebles.index`, último `muebles.last`, vista `muebles.view`), archivo `.muebles.json` y Google Drive opcional (`drive.file`, con el ID de cliente OAuth `DEFAULT_CLIENT_ID` del proyecto `formidxble-server`, que necesita Google Drive API activa; carga `accounts.google.com/gsi/client` solo si está configurado). En Drive guarda en la ruta `kit/muebles` desde Mi unidad (`drive.folder()` recorre y crea las carpetas; la ruta se cambia en `⋯ › Google Drive…`); `moveOld()` mueve una vez lo de la carpeta antigua "Kit Muebles".
 
 ### Cómo está escrito el código
 
@@ -123,3 +127,22 @@ El `<script type="module">` está dividido en secciones con comentarios `// ====
 ### Cómo probar
 
 Abre `muebles/index.html` con Playwright (servido por HTTP o con `page.route`, porque es un módulo). Prueba en 1400×860 y en 390×844 con toque: seleccionar un espacio, agregar repisas/divisiones/cajones, arrastrar una repisa, las cuatro pestañas, deshacer y recargar. Revisa que no haya errores de consola.
+
+## App `presupuesto/` — presupuesto mensual
+
+### Qué hace
+
+- **El mes actual es la pantalla principal**: "Te quedan" (presupuesto de gastos − gastado), cuánto puedes gastar por día en lo que queda del mes (descontando los fijos pendientes), una barra con una marca de dónde deberías ir hoy, y Ingresos / Gastos / Ahorro.
+- **Cierre**: mientras corre el mes, "Si sigues así" proyecta el gasto y el ahorro al cierre y lista las categorías que se pasarían. En los últimos 4 días y en meses pasados pasa a ser el balance del cierre (ahorro, presupuesto, comparación con el mes anterior, excedidas, dónde sobró) con "Preparar <mes siguiente>", que copia el presupuesto.
+- **Categorías** con tipo `in` (ingreso), `fijo` o `var`. Estado: `bad` excedida, `warn` variable que va más rápido que el mes, `ok`, `nob` gasto sin presupuesto. Los fijos no usan ritmo: "Pagado" o "Falta".
+- **Agregar** (+): teclado propio, gasto/ingreso, categoría, descripción y fecha. Tocar un movimiento lo edita; tocar una categoría filtra los movimientos.
+- **Plan**: presupuesto del mes por categoría, "Copiar el de <mes anterior>" y el ahorro planeado.
+- **Planilla de Google** (`G`, `sync()`): Ajustes › "Crear planilla nueva en mi Drive" o "Conectar planilla" (enlace). Usa el ID de cliente OAuth `CLIENT_ID` del proyecto `formidxble-server` de Google Cloud (origen autorizado `https://formidxble.github.io`, Google Sheets API activa, la cuenta del dueño como usuario de prueba) con el permiso `spreadsheets`. Pestañas: Movimientos (Fecha, Descripción, Categoría, Monto con gastos negativos, ID), Presupuesto (Mes, Categoría, Monto), Categorías (Categoría, Emoji, Tipo) y Resumen (valores que escribe la app). Cada sincronización lee la planilla, la mezcla con lo cambiado en el teléfono (`chg`, `del`, `chgB`, `chgC`, ver `merge()`) y reescribe las pestañas; filas agregadas a mano sin ID reciben uno. Se sincroniza al abrir, al volver a la app y 2 s después de cada cambio si hay permiso (token de 1 h en `presupuesto.token`); si no, aparece un aviso arriba con "Entrar". La planilla conectada va en `presupuesto.planilla`.
+- **Copiar y pegar**: en Ajustes, "Copiar movimientos / presupuestos / categorías" copia columnas separadas por tabulación; "Importar movimientos" lee filas Fecha, Descripción, Categoría, Monto (gastos en negativo).
+- **"Volver a <mes actual>"** aparece arriba de todo al mirar otro mes.
+- La primera vez muestra datos de ejemplo (`demo: true`) hasta tocar "Empezar en blanco".
+- **Guardado** en `localStorage`, clave `presupuesto.v1`: `cats`, `tx` ({id, f, d, c, m positivo}), `b` ({'AAAA-MM': {cat: monto}}), `cur`, `dec`.
+
+### Cómo probar
+
+Abre `presupuesto/index.html` con Playwright (390×844, con toque). Revisa el mes actual con los datos de ejemplo, agrega y edita un movimiento, el Plan, un mes pasado (cierre), exportar e importar, y que no haya errores de consola. Para la planilla, simula `accounts.google.com/gsi/client` y `sheets.googleapis.com` con `context.route` (una planilla en memoria) y prueba crear, conectar por enlace, cambios en la app y cambios hechos a mano en la planilla.
