@@ -7,7 +7,7 @@ Mini apps en HTML para usar desde el celular, publicadas con GitHub Pages.
 | Contador de vidas (Magic, 4 jugadores) | [`vidas/`](vidas/) |
 | Diseño de muebles con tableros y hojas de corte | [`muebles/`](muebles/) |
 | Calendario semanal en la pantalla de bloqueo (Scriptable + Atajos) | [`widget/`](widget/) |
-| Presupuesto mensual, centrado en el mes actual y su cierre, sincronizado con Google Sheets | [`presupuesto/`](presupuesto/) |
+| Presupuesto mensual sobre tu planilla de Google Sheets, centrado en el mes actual | [`presupuesto/`](presupuesto/) |
 
 ## Agregar una app
 

@@ -22,10 +22,10 @@ widget/         Calendario semanal en la pantalla de bloqueo: script de Scriptab
   index.html    Página de instalación: vista previa, botón "Copiar código", atajo y parámetros
   CalendarioSemanal.js  Copia publicada del script
   icon.png      Ícono de columnas de calendario, 180×180
-presupuesto/    Presupuesto mensual, centrado en el mes actual y su cierre
+presupuesto/    Presupuesto mensual: muestra y edita la planilla de presupuesto del dueño, centrado en el mes actual
   index.html    La app completa en un solo archivo (HTML + CSS + JS)
   icon.png      Ícono de anillo con signo $, 180×180
-  README.md     Uso, formato de la planilla y cómo activar Google Sheets
+  README.md     Uso, qué formato de planilla entiende y cómo activar Google Sheets
 ```
 
 No hay build, framework ni dependencias: cada app es un `index.html` autocontenido. Un push a `main` publica en 1–2 minutos.
@@ -38,7 +38,7 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
   - iOS lee el estilo de barra y el ícono **solo al agregar la app a la pantalla de inicio**. Si cambian, el usuario tiene que eliminar el ícono y volver a agregarlo.
 - **Sin conexión**: cada página registra `sw.js` (desde una subcarpeta, `../sw.js`). El service worker responde con la copia guardada y la actualiza en segundo plano, así que un cambio se ve en la segunda apertura. Baja los archivos saltándose la caché del navegador (`cache: 'reload'` / `'no-cache'`), porque GitHub Pages la deja 10 minutos. El índice y Presupuesto se recargan solos (`controllerchange`) cuando se activa una versión nueva.
   - Al agregar una app, suma sus archivos a `FILES` en `sw.js`.
-  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v26` → `kit-v27`).
+  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v27` → `kit-v28`).
 - **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su ícono en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
 
 ## `widget/` — calendario en la pantalla de bloqueo
@@ -132,17 +132,17 @@ Abre `muebles/index.html` con Playwright (servido por HTTP o con `page.route`, p
 
 ### Qué hace
 
-- **El mes actual es la pantalla principal**: "Te quedan" (presupuesto de gastos − gastado), cuánto puedes gastar por día en lo que queda del mes (descontando los fijos pendientes), una barra con una marca de dónde deberías ir hoy, y Ingresos / Gastos / Ahorro.
-- **Cierre**: mientras corre el mes, "Si sigues así" proyecta el gasto y el ahorro al cierre y lista las categorías que se pasarían. En los últimos 4 días y en meses pasados pasa a ser el balance del cierre (ahorro, presupuesto, comparación con el mes anterior, excedidas, dónde sobró) con "Preparar <mes siguiente>", que copia el presupuesto.
-- **Categorías** con tipo `in` (ingreso), `fijo` o `var`. Estado: `bad` excedida, `warn` variable que va más rápido que el mes, `ok`, `nob` gasto sin presupuesto. Los fijos no usan ritmo: "Pagado" o "Falta".
-- **Agregar** (+): teclado propio, gasto/ingreso, categoría, descripción y fecha. Tocar un movimiento lo edita; tocar una categoría filtra los movimientos.
-- **Plan**: presupuesto del mes por categoría, "Copiar el de <mes anterior>" y el ahorro planeado.
-- **Planilla de Google** (`G`, `sync()`): Ajustes › "Crear planilla nueva en mi Drive" o "Conectar planilla" (enlace). Usa el ID de cliente OAuth `CLIENT_ID` del proyecto `formidxble-server` de Google Cloud (origen autorizado `https://formidxble.github.io`, Google Sheets API activa, la cuenta del dueño como usuario de prueba) con el permiso `spreadsheets`. Pestañas: Movimientos (Fecha, Descripción, Categoría, Monto con gastos negativos, ID), Presupuesto (Mes, Categoría, Monto), Categorías (Categoría, Emoji, Tipo) y Resumen (valores que escribe la app). Cada sincronización lee la planilla, la mezcla con lo cambiado en el teléfono (`chg`, `del`, `chgB`, `chgC`, ver `merge()`) y reescribe las pestañas; filas agregadas a mano sin ID reciben uno. Se sincroniza al abrir, al volver a la app y 2 s después de cada cambio si hay permiso (token de 1 h en `presupuesto.token`); si no, aparece un aviso arriba con "Entrar". La planilla conectada va en `presupuesto.planilla`.
-- **Copiar y pegar**: en Ajustes, "Copiar movimientos / presupuestos / categorías" copia columnas separadas por tabulación; "Importar movimientos" lee filas Fecha, Descripción, Categoría, Monto (gastos en negativo).
-- **"Volver a <mes actual>"** aparece arriba de todo al mirar otro mes.
-- La primera vez muestra datos de ejemplo (`demo: true`) hasta tocar "Empezar en blanco".
-- **Guardado** en `localStorage`, clave `presupuesto.v1`: `cats`, `tx` ({id, f, d, c, m positivo}), `b` ({'AAAA-MM': {cat: monto}}), `cur`, `dec`.
+- **Lee la planilla de presupuesto del dueño tal como está armada** (Google Sheets) y no guarda datos propios: la planilla es la base de datos. Sin planilla conectada, pide el enlace.
+- **Formato que entiende**: cada pestaña tiene un bloque por mes en columnas (nombre | monto | columna vacía). En la fila 1 va el nombre del mes (`DICIEMBRE`) y, a su derecha, lo que sobra (una fórmula como `=SUM(I2;-I7;-I23;-I35)`). Debajo, filas "nombre | monto".
+  - `blocksOf()` busca los meses en la fila 1 y deduce el año por el orden (el primero es el más reciente que no está en el futuro; cuando el mes retrocede, empieza otro año).
+  - `parseBlock()` arma el árbol desde las fórmulas: las celdas que suma la fórmula de la fila 1 son las **secciones** (con su signo: ingreso o salida); cada `=SUM(...)` es un **grupo** de las filas que suma; lo que no cae en ningún grupo cuelga de la sección de arriba. Una fila vacía dentro del rango de un `=SUM(X:Y)` es donde "+ Agregar" escribe.
+  - Pestañas: usa las que tienen al menos 2 meses en la fila 1; elige la de Ajustes o la primera que tiene el mes actual.
+- **Pantalla**: el mes actual primero (con "Volver a <mes>" arriba si miras otro). "Te sobran / Te faltan" es la celda de la fila 1; Ingresos · Salidas y una barra por sección; cada sección con sus filas y la diferencia con el mes anterior (por nombre); en los últimos 5 días, un vistazo al mes siguiente; "Mes a mes" con lo que sobra en cada bloque (un mes muy distinto se corta para no aplastar al resto).
+- **Editar**: tocar una fila abre nombre + teclado y escribe esas dos celdas (`writeRow`, `USER_ENTERED`); la planilla recalcula y la app vuelve a leer. Las filas con fórmula ("auto" y los grupos) no se editan: muestran la fórmula. "Quitar esta fila" deja las dos celdas vacías.
+- **Google**: ID de cliente OAuth `CLIENT_ID` del proyecto `formidxble-server` (origen `https://formidxble.github.io`, Google Sheets API activa, la cuenta del dueño como usuario de prueba), permiso `spreadsheets`, token de 1 h en `presupuesto.token`. Lee al abrir y al volver a la app; si no hay permiso aparece un aviso con "Entrar".
+- **Guardado local**: `presupuesto.planilla` ({id, tab}) y la última lectura en `presupuesto.cache` (`forms` con fórmulas, `vals` con valores), para abrir sin conexión.
+- **Privacidad**: el repo es público. No subas la planilla, su ID ni cifras del dueño (tampoco en pruebas).
 
 ### Cómo probar
 
-Abre `presupuesto/index.html` con Playwright (390×844, con toque). Revisa el mes actual con los datos de ejemplo, agrega y edita un movimiento, el Plan, un mes pasado (cierre), exportar e importar, y que no haya errores de consola. Para la planilla, simula `accounts.google.com/gsi/client` y `sheets.googleapis.com` con `context.route` (una planilla en memoria) y prueba crear, conectar por enlace, cambios en la app y cambios hechos a mano en la planilla.
+Abre `presupuesto/index.html` servido por HTTP con Playwright (390×844, con toque). Simula `accounts.google.com/gsi/client` y `sheets.googleapis.com` con `context.route`: metadatos (`?fields=`), `values:batchGet` (fila 1 de cada pestaña con `FORMULA`; la pestaña entera con `FORMULA` y `UNFORMATTED_VALUE`) y el `PUT` de `values/{rango}`. Usa una planilla inventada con el mismo formato (bloques por mes, fórmulas con `;`). Prueba conectar por enlace, el mes actual, editar una fila, una fila con fórmula, "+ Agregar", otro mes y "Volver", Ajustes y modo oscuro, sin errores de consola.
