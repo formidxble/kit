@@ -132,7 +132,7 @@ const SEP = '\u0001';
 // items: [{ id, qty (null = sin contar), name, tipo, modo, lugar, size, color, note }]
 // goals: { "modo␁tipo": n }, marks: { "modo␁tipo": true/false } (completa a mano mientras falten cantidades)
 // order: { tipo: [...], modo: [...], lugar: [...] } orden de las secciones
-const blank = () => ({ v: 2, items: [], goals: {}, marks: {}, order: {}, wish: [], palette: [], sizes: [], levels: [], rules: [], notes: {}, at: 0 });
+const blank = () => ({ v: 2, items: [], goals: {}, marks: {}, order: {}, wish: [], palette: [], sizes: [], levels: [], rules: [], notes: {}, fam: [], desc: {}, at: 0 });
 function load() { try { const d = JSON.parse(localStorage.getItem(K)); if (d && d.items) return Object.assign(blank(), d); } catch (e) {} return null; }
 let D = load();
 let UI = { tab: 'ropa', by: localStorage.getItem(K_BY) || 'modo', q: '', st: [], undo: null };
@@ -143,11 +143,16 @@ const snap = () => JSON.stringify(D);
 const ATTR = {
   modo: { t: 'Modo', none: 'Sin modo', ph: 'Ej. Trabajo, Calle, Casa' },
   tipo: { t: 'Tipo', none: 'Sin tipo', ph: 'Ej. Camisas, Boxer, Zapatillas' },
+  familia: { t: 'Familia', none: 'Sin familia' },
   lugar: { t: 'Lugar', none: 'En uso', ph: 'Vacío = en uso. Ej. Caja, Bodega' },
   color: { t: 'Color', none: 'Sin color' },
   size: { t: 'Talla', none: 'Sin talla' },
 };
-const val = (it, a) => String(it[a] ?? '').trim();
+// familia: grupo de tipos (ej. Interior = Boxer + Calcetines). Un tipo está en una sola familia.
+const famOf = t => D.fam.find(f => f.tipos.includes(t))?.name || '';
+const val = (it, a) => a === 'familia' ? famOf(String(it.tipo ?? '').trim()) : String(it[a] ?? '').trim();
+const EDITABLE = ['modo', 'tipo', 'familia', 'lugar'];
+const descOf = (a, v) => D.desc[a + SEP + v] || '';
 const label = (a, v) => v || ATTR[a].none;
 const gk = (modo, tipo) => modo + SEP + tipo;
 const goalView = (p, s) => (p === 'modo' && s === 'tipo') || (p === 'tipo' && s === 'modo');
@@ -156,7 +161,8 @@ const second = p => p === 'tipo' ? 'modo' : 'tipo';
 function values(a, items = D.items) {
   const set = new Set(items.map(i => val(i, a)));
   if (items === D.items && (a === 'modo' || a === 'tipo')) Object.keys(D.goals).forEach(k => set.add(k.split(SEP)[a === 'modo' ? 0 : 1]));
-  const ord = a === 'color' ? COLORS : a === 'size' ? SIZES : (D.order[a] || []);
+  if (items === D.items) (a === 'familia' ? D.fam.map(f => f.name) : D.order[a] || []).forEach(v => set.add(v));
+  const ord = a === 'color' ? COLORS : a === 'size' ? SIZES : a === 'familia' ? D.fam.map(f => f.name) : (D.order[a] || []);
   const rank = v => v === '' ? 2e6 : ord.indexOf(v) < 0 ? 1e6 : ord.indexOf(v);
   return [...set].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y, 'es', { numeric: true }));
 }
@@ -167,6 +173,15 @@ function combo(modo, tipo) {
   const have = its.reduce((t, i) => t + (i.qty ?? 0), 0);
   const st = goal == null ? 'none' : unk ? (D.marks[k] === true ? 'ok' : D.marks[k] === false ? 'falta' : 'unk') : have >= goal ? 'ok' : 'falta';
   return { k, goal, have, unk, st, miss: goal == null || unk ? null : Math.max(0, goal - have) };
+}
+// un tipo en todos sus modos (vista por familia): suma las metas y lo que está en uso
+function comboT(tipo) {
+  const ks = Object.keys(D.goals).filter(k => k.split(SEP)[1] === tipo);
+  const its = D.items.filter(i => val(i, 'tipo') === tipo && !val(i, 'lugar'));
+  const cs = ks.map(k => combo(k.split(SEP)[0], tipo));
+  const goal = ks.length ? cs.reduce((t, c) => t + c.goal, 0) : null, unk = its.some(i => i.qty == null), have = qtyOf(its);
+  const st = goal == null ? 'none' : cs.some(c => c.st === 'falta') ? 'falta' : cs.some(c => c.st === 'unk') ? 'unk' : 'ok';
+  return { goal, have, unk, st, miss: goal == null || unk ? null : cs.reduce((t, c) => t + (c.miss || 0), 0) };
 }
 const findItem = id => D.items.find(i => i.id === id);
 const itemText = it => [it.note ? it.note + ':' : '', it.name, it.size, it.color].filter(Boolean).join(' ');
@@ -470,10 +485,10 @@ function falt() {
 }
 function tabRopa() {
   const p = UI.by, s = second(p), q = norm(UI.q), gv = goalView(p, s);
-  let h = `<div class="by"><span>Agrupar por</span>${Object.entries(ATTR).map(([k, A]) => `<button data-a="by" data-k="${k}" class="${p === k ? 'on' : ''}">${A.t}</button>`).join('')}</div>
+  let h = `<div class="by"><span>Agrupar por</span>${Object.entries(ATTR).map(([k, A]) => `<button data-a="by" data-k="${k}" class="${p === k ? 'on' : ''}">${A.t}</button>`).join('')}<button data-a="org" data-k="${EDITABLE.includes(p) ? p : 'modo'}" style="color:var(--acc)">✎ Organizar</button></div>
     <input id="q" class="search" type="search" placeholder="Buscar prenda, marca, talla…" value="${esc(UI.q)}" autocomplete="off">`;
   const base = p === 'modo' ? D.items.filter(i => !val(i, 'lugar')) : D.items;
-  const items = q ? base.filter(i => norm([i.name, i.tipo, i.modo, i.lugar, i.size, i.note, i.color].join(' ')).includes(q)) : D.items;
+  const items = q ? base.filter(i => norm([i.name, i.tipo, i.modo, i.lugar, i.size, i.note, i.color, val(i, 'familia')].join(' ')).includes(q)) : base;
   const pvals = values(p, items);
   if (!q && gv) for (const k of Object.keys(D.goals)) { const v = k.split(SEP)[p === 'modo' ? 0 : 1]; if (!pvals.includes(v)) pvals.push(v); }
   for (const pv of values(p).filter(v => pvals.includes(v))) {
@@ -482,8 +497,9 @@ function tabRopa() {
     if (!q && gv) for (const k of Object.keys(D.goals)) { const [m, t] = k.split(SEP); const [a, b] = p === 'modo' ? [m, t] : [t, m]; if (a === pv && !svals.includes(b)) svals.push(b); }
     const sorted = values(s).filter(v => svals.includes(v));
     let right = qtyOf(its.filter(i => p === 'lugar' || !val(i, 'lugar')));
-    if (gv) { const goal = sorted.reduce((t, sv) => t + (D.goals[p === 'modo' ? gk(pv, sv) : gk(sv, pv)] || 0), 0); if (goal) right += '/' + goal; }
-    h += `<h2>${pv && ['modo', 'tipo', 'lugar'].includes(p) ? `<button class="sec" data-a="section" data-k="${p}" data-v="${esc(pv)}">${esc(label(p, pv))} ›</button>` : `<span>${esc(label(p, pv))}</span>`}<b class="num">${right}</b></h2><div class="card">`;
+    const goal = gv ? sorted.reduce((t, sv) => t + (D.goals[p === 'modo' ? gk(pv, sv) : gk(sv, pv)] || 0), 0) : p === 'familia' ? sorted.reduce((t, sv) => t + (comboT(sv).goal || 0), 0) : 0;
+    if (goal) right += '/' + goal;
+    h += `<h2>${pv && EDITABLE.includes(p) ? `<button class="sec" data-a="attr" data-k="${p}" data-v="${esc(pv)}">${esc(label(p, pv))} ›</button>` : `<span>${esc(label(p, pv))}</span>`}<b class="num">${right}</b></h2>${descOf(p, pv) ? `<p class="note">${esc(descOf(p, pv))}</p>` : ''}<div class="card">`;
     for (const sv of sorted) h += comboRow(p, pv, s, sv, its.filter(i => val(i, s) === sv));
     h += `${q ? '' : `<button class="add" data-a="newitem" data-p="${p}" data-pv="${esc(pv)}">+ Agregar prenda</button>`}</div>`;
   }
@@ -492,7 +508,7 @@ function tabRopa() {
 }
 function comboRow(p, pv, s, sv, its) {
   const gv = goalView(p, s);
-  const c = gv ? (p === 'modo' ? combo(pv, sv) : combo(sv, pv)) : null;
+  const c = gv ? (p === 'modo' ? combo(pv, sv) : combo(sv, pv)) : p === 'familia' ? comboT(sv) : null;
   const inUse = p === 'lugar' ? its : its.filter(i => !val(i, 'lugar'));
   const away = p === 'lugar' ? 0 : qtyOf(its) - qtyOf(inUse);
   const right = c && c.goal != null ? `<span class="pill ${c.st}">${c.unk ? '?' : c.have}/${c.goal}</span>` : `<span class="pill">${!qtyOf(inUse) && away ? '📦 ' + away : qtyOf(inUse)}</span>`;
@@ -568,9 +584,13 @@ const SHEETS = {
   combo(s) {
     const sa = second(s.p), its = comboItems(s), gv = goalView(s.p, sa);
     const [m, t] = s.p === 'modo' ? [s.pv, s.sv] : [s.sv, s.pv];
-    const c = gv ? combo(m, t) : null;
+    const c = gv ? combo(m, t) : s.p === 'familia' ? comboT(s.sv) : null;
     let h = hd(`${label(sa, s.sv)} · ${label(s.p, s.pv)}`);
-    if (c) {
+    if (c && s.p === 'familia') {
+      const modos = values('modo').filter(v => v && (D.goals[gk(v, s.sv)] != null || D.items.some(i => val(i, 'tipo') === s.sv && val(i, 'modo') === v)));
+      h += `<div class="hero"><div class="n num">${c.unk ? '?' : c.have}${c.goal != null ? `<span style="color:var(--sub);font-weight:500">/${c.goal}</span>` : ''}</div><div class="s ${c.st}">${c.st === 'ok' ? 'Completo' : c.st === 'falta' ? (c.miss ? `Faltan ${c.miss}` : 'Por completar') : c.st === 'unk' ? 'Hay prendas sin cantidad' : 'Sin meta'}</div></div>
+        <div class="lbl">Metas por modo</div><div class="box">${modos.map(mo => { const cc = combo(mo, s.sv); return `<div class="ln"><span><i class="dot ${cc.st === 'none' ? '' : cc.st}" style="display:inline-block;margin-right:8px"></i>${esc(mo)}<small style="display:block;color:var(--sub);font-size:13px">${cc.unk ? '?' : cc.have} en uso</small></span>${stepper('goal', cc.goal ?? '—', `data-m="${esc(mo)}"`)}</div>`; }).join('') || '<div class="ln"><span style="color:var(--sub)">Ninguna prenda de este tipo tiene modo.</span></div>'}</div>`;
+    } else if (c) {
       h += `<div class="hero"><div class="n num">${c.unk ? '?' : c.have}${c.goal != null ? `<span style="color:var(--sub);font-weight:500">/${c.goal}</span>` : ''}</div>
         <div class="s ${c.st}">${c.st === 'ok' ? 'Completo' : c.st === 'falta' ? (c.miss != null ? `Faltan ${c.miss}` : 'Por completar') : c.st === 'unk' ? 'Hay prendas sin cantidad' : 'Sin meta'}</div></div>
         <div class="box"><div class="ln"><span>Meta<small style="display:block;color:var(--sub);font-size:13px">${esc(label('tipo', t))} para ${esc(label('modo', m))}, solo lo que está en uso</small></span>${stepper('goal', c.goal ?? '—')}</div>
@@ -587,9 +607,18 @@ const SHEETS = {
     let h = hd(it.name || 'Nueva prenda');
     h += `<div class="box"><div class="ln"><span>Cantidad</span>${stepper('qty', it.qty ?? '?', `data-id="${it.id}"`)}</div></div>`;
     h += `<div class="lbl">Prenda</div>${field('name', it.name, 'Marca o descripción (ej. Decathlon)')}`;
+    const chip = (a, v) => `<button data-a="setattr" data-k="${a}" data-v="${esc(v)}" class="${it[a] === v ? 'on' : ''}">${esc(v)}</button>`;
     for (const a of ['tipo', 'modo', 'lugar']) {
       const opts = values(a).filter(Boolean);
-      h += `<div class="lbl">${ATTR[a].t}</div>${field(a, it[a], ATTR[a].ph)}<div class="chips">${a === 'lugar' ? `<button data-a="setattr" data-k="lugar" data-v="" class="${!it.lugar ? 'on' : ''}">En uso</button>` : ''}${opts.map(v => `<button data-a="setattr" data-k="${a}" data-v="${esc(v)}" class="${it[a] === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>`;
+      if (a === 'tipo' && D.fam.length) {
+        h += `<div class="lbl">Tipo</div>${field(a, it[a], ATTR[a].ph)}`;
+        for (const f of [...D.fam, { name: 'Sin familia', tipos: opts.filter(v => !famOf(v)) }]) {
+          const ts = opts.filter(v => f.tipos.includes(v)); if (!ts.length) continue;
+          h += `<div class="hint" style="margin:2px 4px 4px">${esc(f.name)}</div><div class="chips">${ts.map(v => chip(a, v)).join('')}</div>`;
+        }
+        continue;
+      }
+      h += `<div class="lbl">${ATTR[a].t}</div>${field(a, it[a], ATTR[a].ph)}<div class="chips">${a === 'lugar' ? `<button data-a="setattr" data-k="lugar" data-v="" class="${!it.lugar ? 'on' : ''}">En uso</button>` : ''}${opts.map(v => chip(a, v)).join('')}</div>`;
     }
     h += `<div class="lbl">Talla</div>${field('size', it.size, 'Talla (ej. L, 17,5, 42)')}<div class="chips">${SIZES.map(z => `<button data-a="setattr" data-k="size" data-v="${z}" class="${it.size === z ? 'on' : ''}">${z}</button>`).join('')}</div>`;
     h += `<div class="lbl">Color</div><div class="chips"><button data-a="setattr" data-k="color" data-v="" class="${!it.color ? 'on' : ''}">—</button>${COLORS.map(z => `<button data-a="setattr" data-k="color" data-v="${z}" class="${it.color === z ? 'on' : ''}">${z}</button>`).join('')}</div>`;
@@ -597,14 +626,42 @@ const SHEETS = {
     h += `<button class="btn" data-a="dupitem">Duplicar</button><button class="btn red" data-a="delitem">Eliminar prenda</button>`;
     return h;
   },
-  section(s) {
-    const vals = values(s.k).filter(Boolean), i = vals.indexOf(s.v);
-    const n = qtyOf(D.items.filter(it => val(it, s.k) === s.v));
-    let h = hd(s.v);
-    h += `<div class="lbl">Nombre de ${ATTR[s.k].t.toLowerCase()}</div><input class="inp" id="rename" value="${esc(s.v)}" autocomplete="off">
-      <p class="hint">Cambia el nombre en las ${n} prendas${s.k !== 'lugar' ? ' y sus metas' : ''}. Si escribes uno que ya existe, se juntan.</p>
-      <button class="save" data-a="rename" style="margin:10px 0">Cambiar nombre</button>
-      <div class="box"><div class="ln"><span>Orden</span>${updown('movesec', i, vals.length)}</div></div>`;
+  attr(s) {
+    const k = s.k, v = s.v, vals = values(k).filter(Boolean), i = vals.indexOf(v), A = ATTR[k];
+    const its = D.items.filter(it => val(it, k) === v), n = qtyOf(its);
+    const what = { modo: 'modo', tipo: 'tipo', familia: 'familia', lugar: 'lugar' }[k];
+    let h = hd(v);
+    h += `<div class="lbl">Nombre</div><input class="inp" id="rename" value="${esc(v)}" autocomplete="off">
+      <button class="save" data-a="rename" style="margin:4px 0 4px">Cambiar nombre</button>
+      <p class="hint">${k === 'familia' ? 'Cambia el nombre de la familia.' : `Cambia el nombre en las ${n} prendas${k !== 'lugar' ? ' y sus metas' : ''}. Si escribes uno que ya existe, se juntan.`}</p>`;
+    h += `<div class="lbl">Descripción</div>${field('desc', descOf(k, v), k === 'modo' ? 'Ej. Para la oficina, con corbata' : 'Opcional', true)}`;
+    if (k === 'tipo') h += `<div class="lbl">Familia</div><div class="chips"><button data-a="setfam" data-v="" class="${!famOf(v) ? 'on' : ''}">Sin familia</button>${D.fam.map(f => `<button data-a="setfam" data-v="${esc(f.name)}" class="${famOf(v) === f.name ? 'on' : ''}">${esc(f.name)}</button>`).join('')}<button data-a="org" data-k="familia" style="color:var(--acc)">+ Nueva</button></div>`;
+    if (k === 'familia') {
+      const ts = values('tipo').filter(Boolean);
+      h += `<div class="lbl">Tipos de esta familia</div><div class="chips">${ts.map(t => `<button data-a="famtipo" data-v="${esc(t)}" class="${famOf(t) === v ? 'on' : ''}">${esc(t)}${famOf(t) && famOf(t) !== v ? ` <small style="opacity:.6">· ${esc(famOf(t))}</small>` : ''}</button>`).join('')}</div><p class="hint" style="margin-top:0">Toca un tipo para sumarlo o sacarlo. Un tipo está en una sola familia.</p>`;
+    }
+    h += `<div class="box" style="margin-top:12px"><div class="ln"><span>Orden</span>${updown('moveattr', i, vals.length)}</div></div>`;
+    h += `<div class="lbl">Eliminar</div>`;
+    if (k === 'familia') h += `<button class="btn red" data-a="delattr">Eliminar familia</button><p class="hint">Los tipos quedan sin familia; no se borra ninguna prenda.</p>`;
+    else h += `<div class="box" style="padding:10px 14px">${n ? `Mover sus ${n} prendas a:` : 'No tiene prendas.'}${n ? `<select class="inp" id="moveto" style="background:var(--fill);margin:8px 0 2px"><option value="">${esc(A.none)}</option>${vals.filter(x => x !== v).map(x => `<option>${esc(x)}</option>`).join('')}</select>` : ''}</div>
+      <button class="btn red" data-a="delattr">Eliminar ${what}</button>`;
+    return h;
+  },
+  org(s) {
+    const k = s.k, A = ATTR[k], tabs = [['modo', 'Modos'], ['tipo', 'Tipos'], ['familia', 'Familias'], ['lugar', 'Lugares']];
+    let h = hd('Organizar', 'Listo') + `<div class="seg">${tabs.map(([x, t]) => `<button data-a="orgtab" data-k="${x}" class="${k === x ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    const row = v => { const n = qtyOf(D.items.filter(i => val(i, k) === v)); const d = descOf(k, v);
+      const sub = k === 'familia' ? (D.fam.find(f => f.name === v)?.tipos.join(', ') || 'Sin tipos') : d;
+      return `<button class="row" data-a="attr" data-k="${k}" data-v="${esc(v)}"><span class="tx"><b>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="pill">${n}</span><span class="chev">›</span></button>`; };
+    const vals = values(k).filter(Boolean);
+    if (k === 'tipo' && D.fam.length) {
+      for (const f of [...D.fam.map(f => f.name), '']) {
+        const ts = vals.filter(t => famOf(t) === f); if (!ts.length) continue;
+        h += `<div class="lbl">${esc(f || 'Sin familia')}</div><div class="card">${ts.map(row).join('')}</div>`;
+      }
+    } else h += `<div class="card" style="margin-top:8px">${vals.map(row).join('') || `<div class="row"><span class="tx"><small>${k === 'familia' ? 'Una familia agrupa tipos: por ejemplo “Interior” con Boxer, Calcetines y Calzas.' : 'Aún no hay ninguno.'}</small></span></div>`}</div>`;
+    h += `<div class="lbl">Agregar</div><input class="inp" id="newv" placeholder="Nuevo ${k === 'familia' ? 'familia' : A.t.toLowerCase()}" autocomplete="off"><button class="btn" data-a="addattr" style="margin-top:0">+ Agregar</button>`;
+    if (k === 'modo') h += `<p class="hint">Un modo vacío aparece al elegir el modo de una prenda.</p>`;
     return h;
   },
   wish(s) {
@@ -632,6 +689,7 @@ const SHEETS = {
     h += DRV.on ? `<div class="box" style="padding:12px 14px;font-size:15px">Mi unidad › kit › ropa › ropa.json<small style="display:block;color:var(--sub);font-size:13px">${SY.st === 'ok' ? 'Sincronizado ' + fecha(SY.at) : DRV.token ? 'Conectado' : 'Sin sesión: toca Sincronizar'}</small></div>
         <button class="btn" data-a="login">Sincronizar ahora</button><button class="btn red" data-a="logout">Desconectar Drive</button>`
       : `<button class="btn" data-a="login">Conectar Google Drive</button><p class="hint">Guarda el inventario en Mi unidad › kit › ropa. La app solo ve los archivos que ella crea.</p>`;
+    h += `<div class="lbl">Ropa</div><button class="btn" data-a="org" data-k="modo">Organizar modos, tipos, familias y lugares</button>`;
     h += `<div class="lbl">Archivos</div>
       <button class="btn" data-a="pick">Importar (.md o .json)</button>
       <button class="btn" data-a="paste">Pegar texto del .md</button>
@@ -665,15 +723,31 @@ function toast(msg, undo) {
 function withUndo(msg, fn) { UI.undo = snap(); fn(); save(); toast(msg, true); }
 const cur = () => UI.st[UI.st.length - 1];
 function move(arr, x, d) { const i = arr.indexOf(x), j = i + d; if (j < 0 || j >= arr.length) return; arr.splice(i, 1); arr.splice(j, 0, x); }
+function setFam(tipo, name) {
+  D.fam.forEach(f => f.tipos = f.tipos.filter(t => t !== tipo));
+  const f = D.fam.find(x => x.name === name); if (f) f.tipos.push(tipo);
+  remember('tipo', tipo);
+}
 function remember(a, v) { if (v && ['modo', 'tipo', 'lugar'].includes(a) && !(D.order[a] ||= []).includes(v)) D.order[a].push(v); }
+// cambia un modo, tipo, lugar o familia en todo; con to = '' lo quita (las prendas quedan "sin …")
 function rename(a, from, to) {
+  const dk = a + SEP + from;
+  if (D.desc[dk] !== undefined) { if (to && !D.desc[a + SEP + to]) D.desc[a + SEP + to] = D.desc[dk]; delete D.desc[dk]; }
+  if (a === 'familia') {
+    const f = D.fam.find(x => x.name === from), g = D.fam.find(x => x.name === to);
+    if (!to) D.fam.splice(D.fam.indexOf(f), 1);
+    else if (g && g !== f) { g.tipos.push(...f.tipos.filter(t => !g.tipos.includes(t))); D.fam.splice(D.fam.indexOf(f), 1); }
+    else f.name = to;
+    return;
+  }
   D.items.forEach(i => { if (val(i, a) === from) i[a] = to; });
   if (a === 'modo' || a === 'tipo') for (const map of [D.goals, D.marks]) for (const k of Object.keys(map)) {
     const [m, t] = k.split(SEP); const nk = a === 'modo' && m === from ? gk(to, t) : a === 'tipo' && t === from ? gk(m, to) : null;
-    if (nk) { const v = map[k]; delete map[k]; map[nk] = map === D.goals ? (map[nk] || 0) + v : v; }
+    if (nk) { const v = map[k]; delete map[k]; if (to) map[nk] = map === D.goals ? (map[nk] || 0) + v : v; }
   }
+  if (a === 'tipo') for (const f of D.fam) { const i = f.tipos.indexOf(from); if (i < 0) continue; if (to && !D.fam.some(g => g.tipos.includes(to))) f.tipos[i] = to; else f.tipos.splice(i, 1); }
   const o = D.order[a] || []; const i = o.indexOf(from);
-  if (i >= 0) { if (o.includes(to)) o.splice(i, 1); else o[i] = to; }
+  if (i >= 0) { if (!to || o.includes(to)) o.splice(i, 1); else o[i] = to; }
 }
 async function share(name, text, type) {
   const f = new File([text], name, { type });
@@ -706,19 +780,39 @@ const A = {
   paste: () => { UI.st = [{ t: 'paste' }]; renderSheet('#pastetx'); },
   readpaste: () => readText($('#pastetx').value),
   doimport: () => { const s = cur(); const had = !!D; UI.undo = D ? snap() : null; D = s.data; save(); UI.st = []; UI.tab = 'ropa'; closeSheet(); toast('Inventario importado', had); },
-  undo: () => { if (!UI.undo) return; D = JSON.parse(UI.undo); UI.undo = null; save(); document.querySelector('.toast')?.remove(); UI.st = UI.st.filter(s => s.t !== 'item' || findItem(s.id)); UI.st.length ? renderSheet() : ($('#ov').hidden = true); render(); },
+  undo: () => { if (!UI.undo) return; D = JSON.parse(UI.undo); UI.undo = null; save(); document.querySelector('.toast')?.remove(); UI.st = UI.st.filter(s => (s.t !== 'item' || findItem(s.id)) && (s.t !== 'attr' || values(s.k).includes(s.v))); UI.st.length ? renderSheet() : ($('#ov').hidden = true); render(); },
   exportjson: () => share(`ropa-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(D, null, 1), 'application/json'),
   wipe: () => { if (!confirm('¿Borrar el inventario de este iPhone?' + (DRV.on ? ' (La copia en Drive no se toca.)' : ''))) return; UI.undo = snap(); D = null; localStorage.removeItem(K); localStorage.removeItem(K_DIRTY); DRV.off(); UI.st = []; closeSheet(); toast('Borrado de este iPhone', true); },
   // secciones (un modo, tipo o lugar)
-  section: b => open({ t: 'section', k: b.dataset.k, v: b.dataset.v }),
-  rename: () => {
-    const s = cur(), to = $('#rename').value.trim(); if (!to || to === s.v) return closeAll();
-    withUndo(`Ahora se llama “${to}”`, () => rename(s.k, s.v, to)); closeAll();
+  attr: b => open({ t: 'attr', k: b.dataset.k, v: b.dataset.v }),
+  org: b => { const k = b.dataset.k; if (cur()?.t === 'attr') open({ t: 'org', k }); else { UI.st = [{ t: 'org', k }]; renderSheet(); } },
+  orgtab: b => { cur().k = b.dataset.k; renderSheet(); },
+  addattr: () => {
+    const k = cur().k, v = $('#newv').value.trim(); if (!v) return $('#newv').focus();
+    if (values(k).includes(v)) return toast('Ya existe');
+    if (k === 'familia') D.fam.push({ id: uid(), name: v, tipos: [] }); else remember(k, v);
+    save(); renderSheet(); render();
+    if (k === 'familia') open({ t: 'attr', k, v });
   },
-  movesec: b => { const s = cur(); D.order[s.k] = values(s.k).filter(Boolean); move(D.order[s.k], s.v, +b.dataset.d); save(); s.keep = true; renderSheet(); render(); },
+  rename: () => {
+    const s = cur(), to = $('#rename').value.trim(); if (!to || to === s.v) return;
+    withUndo(`Ahora se llama “${to}”`, () => rename(s.k, s.v, to)); s.v = to; renderSheet(); render();
+  },
+  delattr: () => {
+    const s = cur(), to = $('#moveto')?.value || '';
+    withUndo(`“${s.v}” eliminado`, () => { delete D.desc[s.k + SEP + s.v]; rename(s.k, s.v, to); }); back(); render();
+  },
+  moveattr: b => {
+    const s = cur();
+    if (s.k === 'familia') move(D.fam, D.fam.find(f => f.name === s.v), +b.dataset.d);
+    else { D.order[s.k] = values(s.k).filter(Boolean); move(D.order[s.k], s.v, +b.dataset.d); }
+    save(); s.keep = true; renderSheet(); render();
+  },
+  setfam: b => { const s = cur(); setFam(s.v, b.dataset.v); save(); s.keep = true; renderSheet(); render(); },
+  famtipo: b => { const s = cur(), t = b.dataset.v; setFam(t, famOf(t) === s.v ? '' : s.v); save(); s.keep = true; renderSheet(); render(); },
   // combinaciones y metas
   combo: b => { UI.st = [{ t: 'combo', p: b.dataset.p, pv: b.dataset.pv, sv: b.dataset.sv }]; renderSheet(); },
-  goal: b => { const s = cur(), [m, t] = s.p === 'modo' ? [s.pv, s.sv] : [s.sv, s.pv], k = gk(m, t); const v = (D.goals[k] ?? 0) + +b.dataset.d; if (v < 0) delete D.goals[k]; else D.goals[k] = v; save(); s.keep = true; renderSheet(); },
+  goal: b => { const s = cur(), [m, t] = b.dataset.m !== undefined ? [b.dataset.m, s.sv] : s.p === 'modo' ? [s.pv, s.sv] : [s.sv, s.pv], k = gk(m, t); const v = (D.goals[k] ?? 0) + +b.dataset.d; if (v < 0) delete D.goals[k]; else D.goals[k] = v; save(); s.keep = true; renderSheet(); },
   mark: () => { const s = cur(), [m, t] = s.p === 'modo' ? [s.pv, s.sv] : [s.sv, s.pv], k = gk(m, t); D.marks[k] = !D.marks[k]; save(); s.keep = true; renderSheet(); },
   // prendas
   newitem: b => {
@@ -760,8 +854,9 @@ document.addEventListener('input', e => {
   else if (s.t === 'wish') D.wish.find(x => x.id === s.id)[f] = v;
   else if (s.t === 'gentry') D[s.k].find(x => x.id === s.id)[f] = v;
   else if (s.t === 'note') D.notes[s.k] = v.trim();
+  else if (s.t === 'attr' && f === 'desc') { const k = s.k + SEP + s.v; if (v.trim()) D.desc[k] = v.trim(); else delete D.desc[k]; }
   save();
-  if (f === 'name') $('#sh .hd h3').textContent = v || '…';
+  if (f === 'name' && s.t !== 'attr') $('#sh .hd h3').textContent = v || '…';
 });
 // al salir de tipo / modo / lugar: limpia espacios, recuerda el valor y actualiza los botones
 document.addEventListener('change', e => {
