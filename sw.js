@@ -1,10 +1,11 @@
 // Guarda las apps en el teléfono para que abran sin internet.
 // Muestra la copia guardada al instante y la actualiza en segundo plano.
-const CACHE = 'kit-v28';
+const CACHE = 'kit-v29';
 const FILES = ['./', './index.html', './icon.png', './avatar.jpg', './vidas/', './vidas/index.html', './vidas/icon.png',
   './muebles/', './muebles/index.html', './muebles/icon.png',
   './widget/', './widget/index.html', './widget/icon.png', './widget/CalendarioSemanal.js',
-  './presupuesto/', './presupuesto/index.html', './presupuesto/icon.png'];
+  './presupuesto/', './presupuesto/index.html', './presupuesto/icon.png',
+  './ropa/', './ropa/index.html', './ropa/icon.png'];
 
 self.addEventListener('install', e => {
   // cache: 'reload' baja los archivos del servidor y no de la caché del navegador (Pages la deja 10 min).

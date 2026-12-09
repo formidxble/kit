@@ -26,6 +26,9 @@ presupuesto/    Presupuesto mensual: muestra y edita la planilla de presupuesto 
   index.html    La app completa en un solo archivo (HTML + CSS + JS)
   icon.png      Ícono de anillo con signo $, 180×180
   README.md     Uso, qué formato de planilla entiende y cómo activar Google Sheets
+ropa/           Inventario de ropa: prendas con tipo, modo y lugar, metas por modo + tipo, guardado en Google Drive
+  index.html    La app completa en un solo archivo (HTML + CSS + JS)
+  icon.png      Ícono de colgador, 180×180
 ```
 
 No hay build, framework ni dependencias: cada app es un `index.html` autocontenido. Un push a `main` publica en 1–2 minutos.
@@ -38,7 +41,7 @@ No hay build, framework ni dependencias: cada app es un `index.html` autoconteni
   - iOS lee el estilo de barra y el ícono **solo al agregar la app a la pantalla de inicio**. Si cambian, el usuario tiene que eliminar el ícono y volver a agregarlo.
 - **Sin conexión**: cada página registra `sw.js` (desde una subcarpeta, `../sw.js`). El service worker responde con la copia guardada y la actualiza en segundo plano, así que un cambio se ve en la segunda apertura. Baja los archivos saltándose la caché del navegador (`cache: 'reload'` / `'no-cache'`), porque GitHub Pages la deja 10 minutos. El índice y Presupuesto se recargan solos (`controllerchange`) cuando se activa una versión nueva.
   - Al agregar una app, suma sus archivos a `FILES` en `sw.js`.
-  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v28` → `kit-v29`).
+  - En cada cambio publicado, sube la versión de `CACHE` (`kit-v29` → `kit-v30`).
 - **Agregar una app**: crea `<nombre>/index.html` (y `icon.png` de 180×180), agrega su ícono en `index.html` y su fila en `README.md`, y actualiza `sw.js`.
 
 ## `widget/` — calendario en la pantalla de bloqueo
@@ -146,3 +149,20 @@ Abre `muebles/index.html` con Playwright (servido por HTTP o con `page.route`, p
 ### Cómo probar
 
 Abre `presupuesto/index.html` servido por HTTP con Playwright (390×844, con toque). Simula `accounts.google.com/gsi/client` y `sheets.googleapis.com` con `context.route`: metadatos (`?fields=`), `values:batchGet` (fila 1 de cada pestaña con `FORMULA`; la pestaña entera con `FORMULA` y `UNFORMATTED_VALUE`) y el `PUT` de `values/{rango}`. Usa una planilla inventada con el mismo formato (bloques por mes, fórmulas con `;`). Prueba conectar por enlace, el mes actual, editar una fila, una fila con fórmula, "+ Agregar", otro mes y "Volver", Ajustes y modo oscuro, sin errores de consola.
+
+## App `ropa/` — inventario de ropa
+
+### Qué hace
+
+- **Prendas sueltas** (`D.items`): `qty` (null = sin contar, se muestra "?"), `name`, `tipo` (Boxer, Camisas…), `modo` (Interior, Trabajo, Calle…), `lugar` (vacío = en uso; si no, dónde está guardada), `size`, `color` (emoji ⚫️⚪️🔵🟤…), `note`.
+- **Agrupar por** modo, tipo, lugar, color o talla (`UI.by`, guardado en `ropa.by`). Cada sección se divide por un segundo campo: tipo, o modo si se agrupa por tipo. Por modo no aparece lo guardado (eso se ve por lugar); en las otras vistas, lo guardado se ve con 📦.
+- **Metas por modo + tipo** (`D.goals["modo␁tipo"]`) que cuentan solo lo que está en uso. `combo(modo, tipo)` da el estado; si hay prendas sin cantidad, manda `D.marks` (completo a mano). "Comprar" lista lo que falta, la lista de deseos y "Mis tallas".
+- **Secciones**: tocar el título de un modo, tipo o lugar lo renombra en todas las prendas y metas (`rename`) y lo ordena (`D.order`).
+- **Guía**: colores, tallas, niveles y reglas de uso (`GUIDE`), con una nota por sección.
+- **Importar**: el `.md` antiguo del dueño (`parseMD` arma grupos › categorías › prendas y `fromMD` los pasa a prendas: grupo → modo, categoría → tipo; "Pies" → tipo Calzado; lo guardado → lugar, con el tipo adivinado por la primera palabra) o un respaldo `.json`.
+- **Guardado**: `localStorage` (`ropa.data`, `ropa.dirty` si hay cambios sin subir) y Google Drive en `Mi unidad › kit › ropa › ropa.json` (permiso `drive.file`, mismo ID de cliente que Muebles y Presupuesto; token de 1 h en `ropa.token`). `sync()` corre al abrir, al volver a la app y 1,5 s después de cada cambio: si hay cambios locales sube; si no, baja lo de Drive cuando es más nuevo (`D.at`). La primera vez en un equipo con datos pregunta cuál usar.
+- **Privacidad**: el repo es público. No subas el inventario del dueño (ni en pruebas): usa datos inventados.
+
+### Cómo probar
+
+Abre `ropa/index.html` con Playwright (390×844, con toque). Importa un `.md` inventado con el mismo formato (encabezados con ✅/⛔️ y número, viñetas "- 6 Marca L", una tabla, una sección guardada). Prueba las cinco agrupaciones, una meta, editar una prenda, renombrar una sección, buscar, Comprar y Guía. Para Drive simula `accounts.google.com/gsi/client` y `www.googleapis.com` con `context.route` y revisa que suba, que un segundo contexto vacío baje el archivo y que no haya errores de consola.

@@ -8,6 +8,7 @@ Mini apps en HTML para usar desde el celular, publicadas con GitHub Pages.
 | Diseño de muebles con tableros y hojas de corte | [`muebles/`](muebles/) |
 | Calendario semanal en la pantalla de bloqueo (Scriptable + Atajos) | [`widget/`](widget/) |
 | Presupuesto mensual sobre tu planilla de Google Sheets, centrado en el mes actual | [`presupuesto/`](presupuesto/) |
+| Inventario de ropa por modo, tipo, lugar o color, guardado en Google Drive | [`ropa/`](ropa/) |
 
 ## Agregar una app
 
