@@ -257,7 +257,21 @@ function parseBlock(b) {
 
 function model() {
   if (!T) return null;
-  return blocksOf(T.forms[0] || T.vals[0]).map(parseBlock);
+  const P = blocksOf(T.forms[0] || T.vals[0]).map(parseBlock);
+  // Signo de cada sección según lo que hace la mayoría de los meses: si en un mes la
+  // fórmula de la fila 1 suma una salida (un "-" que se perdió), la app la resta igual,
+  // recalcula lo que sobra y avisa en qué celda está la diferencia.
+  const votes = {};
+  for (const B of P) for (const s of B.sections) { const v = votes[norm(s.label)] ||= [0, 0]; v[s.neg ? 1 : 0]++; }
+  for (const B of P) {
+    B.fix = [];
+    for (const s of B.sections) {
+      const v = votes[norm(s.label)], neg = v[1] > v[0] ? true : v[0] > v[1] ? false : s.neg;
+      if (neg !== s.neg) { s.neg = neg; B.fix.push(s); }
+    }
+    if (B.fix.length) { B.sheetBal = B.bal; B.bal = B.sections.reduce((t, x) => t + (x.neg ? -1 : 1) * num(x.v), 0); }
+  }
+  return P;
 }
 
 // ---------- Leer la planilla ----------
@@ -327,6 +341,7 @@ function render() {
     <button class="ic" data-act="next" ${K < P.length - 1 ? '' : 'disabled'} aria-label="Mes siguiente">›</button>
     <button class="ic" data-act="cfg" aria-label="Ajustes">⚙︎</button></header>`;
   h += syncBar();
+  if (B.fix.length) h += `<div class="syncbar err"><span>En la planilla, la fórmula de ${colL(B.A)}1 ${B.fix.map(s => (s.neg ? 'suma ' : 'resta ') + esc(nice(s.label))).join(' y ')} y da ${money(B.sheetBal)}. Aquí ${B.fix.length > 1 ? 'se corrigen' : 'se corrige'} como en los otros meses.</span></div>`;
 
   // Lo principal: lo que sobra o falta en el mes
   h += `<section class="card hero"><div class="lbl">${B.bal > 0 ? 'Te sobran' : B.bal < 0 ? 'Te faltan' : 'Quedas justo'}</div>
