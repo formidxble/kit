@@ -33,7 +33,7 @@ Atajos en computador: `R` girar, `F` frentes, `Supr` quitar lo seleccionado, `Ct
 
 - **En el equipo:** automático (localStorage). Menú `⋯ › Mis proyectos`.
 - **Archivo:** `⋯ › Descargar archivo` / `Abrir archivo…` (`.muebles.json`). En el iPhone, `Compartir / Guardar en Archivos` permite elegir la carpeta de Google Drive.
-- **Google Drive directo:** `⋯ › Google Drive…`. Guarda en la carpeta *Kit Muebles* de Mi unidad (configurable) con el permiso `drive.file`: la app solo ve los archivos que ella crea.
+- **Google Drive directo:** `⋯ › Google Drive…`. Guarda en *Mi unidad › kit › muebles*, la misma estructura del repositorio (`kit/muebles`); la ruta se puede cambiar y las carpetas que falten se crean. Usa el permiso `drive.file`: la app solo ve los archivos y carpetas que ella crea, así que si ya tenías una carpeta *kit* hecha a mano, la app crea otra con el mismo nombre. Los proyectos de la carpeta antigua *Kit Muebles* se mueven solos a la nueva la primera vez.
 
 ### Activar Google Drive
 
